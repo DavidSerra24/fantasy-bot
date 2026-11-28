@@ -870,6 +870,7 @@ def arena_props(fx, final=False, approved=(), rar="limited"):
             G = min(_when(q) for q in gir)
             # (28/11, el David: «vull tots els jugadors del Girona») només jugadors del Girona
             gpool = [dict(q, tier=-1) for q in pool if q["girona"]]
+            print(f"::notice title=sorare arena girona {rar}::" + ", ".join(f"{q['name']} ({q['pos'][:3]}, {q['avg']:.0f}{', titular' if q.get('xi') else ''})" for q in gpool))
         pool = [q for q in pool if not q["girona"]]
     dates = sorted({_when(q) for q in pool + gpool})
     done_ap = []
