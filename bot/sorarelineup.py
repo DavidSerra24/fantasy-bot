@@ -69,6 +69,7 @@ def bench(slug, rng=None, pos=None):
     return out
 
 
+GLISTS = {}  # (28/11) llistes per a les Arenes manuals del Girona: rar → (Girona, altres)
 SKIP_EXTRA = set()  # (jornada en joc) cartes ja posades a competicions tancades d'aquella jornada
 
 
@@ -870,6 +871,9 @@ def arena_props(fx, final=False, approved=(), rar="limited"):
             G = min(_when(q) for q in gir)
             # (28/11, el David: «vull tots els jugadors del Girona») només jugadors del Girona
             gpool = [dict(q, tier=-1) for q in pool if q["girona"]]
+            GLISTS[rar] = (sorted([q for q in pool if q["girona"]], key=lambda q: -(q.get("proj") or 0)),
+                           sorted([q for q in pool if not q["girona"] and _when(q) >= G],
+                                  key=lambda q: (q["tier"], -(q.get("proj") or 0), -(q.get("avg15") or q.get("avg") or 0))))
             print(f"::notice title=sorare arena girona {rar}::" + ", ".join(f"{q['name']} ({q['pos'][:3]}, {q['avg']:.0f}{', titular' if q.get('xi') else ''})" for q in gpool))
         pool = [q for q in pool if not q["girona"]]
     dates = sorted({_when(q) for q in pool + gpool})
@@ -894,7 +898,7 @@ def arena_props(fx, final=False, approved=(), rar="limited"):
         else:
             done_ap.append((None, ap))
     gprops = []
-    for _ in range(nG):
+    for _ in range(0):  # (28/11) les Arenes del Girona les fa el David a mà amb la llista
         pick = build(gpool, ARENA, ARENA_CAP, "avg", hard=True)
         if not pick:
             break
@@ -1116,6 +1120,9 @@ def late_arenas(kind="prop", at=None):
         T = dt.datetime.fromisoformat(at) if at else dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=6)
         gone = 0
         for res, ap, arena, ess in [(r_, a_, arena, ess) for r_, a_ in built] + [(r_, a_, arena_r, ess_r) for r_, a_ in built_r]:
+            if ap.get("girona"):  # (28/11) les Arenes del Girona les fa el David a mà
+                ap["status"] = "skip"
+                continue
             first = dt.datetime.fromisoformat(ap["first"])
             if res:
                 first = min(first, min(_when(q) for q in res[0]))
@@ -1149,28 +1156,38 @@ def late_arenas(kind="prop", at=None):
         return all(q.get("tier") == 0 for q in p if _when(q) == f)
     sent = 0
     pend_ap = sum(1 for a in asks.values() if a.get("status") == "approved" and not a.get("girona"))
-    # (20/11) Arenes del Girona: el bot les prepara quan surt l'onze del Girona i les pregunta amb botons (sempre,
-    # encara que les altres Arenes vagin sense confirmació); s'envien 6 min abans del primer partit si el David diu sí
-    for pick, cap, rar_, ess_ in [(p_, c_, "limited", ess) for p_, c_ in gprops] + [(p_, c_, "rare", ess_r) for p_, c_ in gprops_r]:
-        gir = [q for q in pick if q.get("girona")]
-        if not gir or not all(q.get("xi") for q in gir):
-            continue  # encara no hi ha l'onze oficial del Girona (o algun no és titular confirmat)
-        gk = ("r:" if rar_ == "rare" else "") + pick[0]["player"]
-        sig = ",".join(sorted(q["player"] for q in pick))
-        a = asks.get(gk)
-        if a and (a["status"] in ("approved", "done", "rejected") or (a["status"] == "asked" and a.get("sig") == sig)):
+    # (28/11, el David: «millor que enviï la llista de jugadors del Girona ordenats per PS… les faré jo manualment»)
+    # quan surt l'onze del Girona: llista dels del Girona (per punts previstos) i dels altres (per si no en pot completar
+    # alguna), amb fotos; el bot ja no fa ni pregunta les Arenes del Girona
+    from bot.tgimg import card as _tcard, player as _tpl, send_cards as _tsend
+    for rar_ in ("limited", "rare"):
+        if rar_ not in GLISTS:
             continue
-        first = min(_when(q) for q in pick)
-        hhmm = (first - dt.timedelta(minutes=6)).astimezone(M).strftime("%H:%M")
-        from bot.tgimg import send_lineups
-        lbl = "Arena Rare del Girona" if rar_ == "rare" else "Arena del Girona"
-        send_lineups([img_card(("Arena Beginner Rare" if rar_ == "rare" else "Arena Beginner") + " · Girona", pick, cap, ARENA, gw=fx.get("gameWeek", ""), num=f"ENVIO {hhmm}",
-                               subtitle=f"l'envio a les {hhmm} si dius que sí · {sum(q['avg'] for q in pick):.0f}/260",
-                               footer="✓ = titular confirmat · la resta, 80–90%", tag="Arena", tag_col="#dc2626")])
-        mid = _ask_arena(f"🏟️ {lbl} ({ess_.get('quantity') or 100} d'essència {'Rare' if rar_ == 'rare' else 'Limited'}): {arena_text(pick, cap)}\n"
-                         f"La faig? Si dius que sí, l'envio a les {hhmm} (refeta amb els titulars del moment).")
-        asks[gk] = {"id": mid, "at": int(time.time()) - 2, "gk": pick[0]["player"], "gk_name": pick[0]["name"], "players": [q["player"] for q in pick],
-                    "first": first.isoformat(), "sig": sig, "status": "asked", "girona": True, "rar": rar_}
+        gir, oth = GLISTS[rar_]
+        if not gir or not any(q.get("xi") for q in gir):
+            continue  # encara no hi ha l'onze oficial del Girona
+        sig = ",".join(q["player"] for q in gir) + "|" + ",".join(q["player"] for q in oth[:16])
+        key = "glist:" + rar_
+        if st.get(key) == sig:
+            continue
+        st[key] = sig
+
+        def _row(q):
+            conf = q.get("xi")
+            sub = " · ".join(x for x in ((q.get("club") or "")[:17], _when_txt(q), f"mitj. {q['avg']:.0f}") if x)
+            return _tpl(q["pos"], q["name"] + (" ✓" if conf else ""), sub, f"{q.get('proj') or 0:.0f}" if q.get("proj") else (q.get("grade") or "?"),
+                        pic=q.get("pic"), pct="100%" if conf else (f"{q['pct']}%" if q.get("pct") else ""))
+        R = "Rare" if rar_ == "rare" else "Limited"
+        cards_ = [_tcard(f"Girona · {R}", [_row(q) for q in gir], subtitle="per punts previstos · ✓ = titular confirmat",
+                         tag="Girona", tag_col="#dc2626")]
+        for i in range(0, min(len(oth), 16), 8):
+            cards_.append(_tcard(f"Altres · {R}" + (f" ({i // 8 + 1})" if len(oth) > 8 else ""), [_row(q) for q in oth[i:i + 8]],
+                                 subtitle="partits a la mateixa hora o més tard", tag="Reserva", tag_col="#64748b"))
+        txt = (f"🏟️ Arenes del Girona ({R}) · l'onze del Girona ja ha sortit. Límit 260.\n"
+               + "Girona: " + ", ".join(f"{q['name']} ({q['pos'][:3]}, {q.get('proj') or 0:.0f} prev., mitj. {q['avg']:.0f}{', ✓' if q.get('xi') else ''})" for q in gir)
+               + "\nAltres: " + ", ".join(f"{q['name']} ({q['pos'][:3]}, {q.get('club') or ''}, {q.get('proj') or 0:.0f} prev., mitj. {q['avg']:.0f}{', ✓' if q.get('xi') else ''})" for q in oth[:16]))
+        if not _tsend(f"Arenes del Girona · {R}", cards_, caption=txt[:1000]):
+            _tg_send(txt)
     for pick, cap in props:
         if not ready(pick):
             continue
