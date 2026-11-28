@@ -7,5 +7,5 @@ for q in (S.FIXTURE, S.FIXTURE_LIVE):
         print("err", e); continue
     for l in fx.get("mySo5Lineups") or []:
         lb = l["so5Leaderboard"]
-        if lb.get("isArena"):
+        if lb.get("isArena") or (lb.get("mainRarityType") or "").lower() == "rare":
             print("ARENA", lb["displayName"], lb.get("mainRarityType"), [a["anyPlayer"]["displayName"] for a in l["so5Appearances"]])
