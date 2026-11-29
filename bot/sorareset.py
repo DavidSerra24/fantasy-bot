@@ -534,7 +534,7 @@ def review(sports=("NBA",), dry=False):
             locked_l = {l["id"] for l in lineups if any(a and a.get("game") and D(a["game"]["date"]) <= now + dt.timedelta(seconds=40)
                                                         for a in l["taskAppearances"])}
             # caselles bloquejades i punts previstos actuals de cada alineació
-            fixed_all, cur_val = {}, {}
+            fixed_all, cur_val, dead = {}, {}, set()
             for l in lineups:
                 fx, val = {}, 0
                 for a in l["taskAppearances"]:
@@ -544,6 +544,8 @@ def review(sports=("NBA",), dry=False):
                     g = next((g for g in c["games"] if a.get("game") and g["anyGame"]["id"] == a["game"]["id"]), {})
                     proj = 0 if c.get("inj") else (g.get("projectedScore") or 0)
                     val += proj
+                    if proj <= 0 and l["id"] not in locked_l:
+                        dead.add(l["id"])  # (29/11) hi ha un jugador que no jugarà (Davis, 0 punts)
                     if l["id"] in locked_l or not a.get("game") or D(a["game"]["date"]) <= now + dt.timedelta(seconds=40):
                         fx[a["index"]] = dict(c, proj=proj, game=a["game"])
                 fixed_all[l["id"]], cur_val[l["id"]] = fx, val
@@ -576,7 +578,8 @@ def review(sports=("NBA",), dry=False):
                 # (28/11) una alineació amb rivals: primer sense rivals (també amb partits més tard), encara que prevegi menys
                 cur_cards = [dict(info[a["anyCard"]["slug"]], game=a["game"]) for a in l["taskAppearances"]
                              if a and a.get("game") and a["anyCard"]["slug"] in info]
-                if not no_rivals(cur_cards):
+                # també si hi ha un jugador que no jugarà i amb els partits de la mateixa hora no es pot substituir
+                if not no_rivals(cur_cards) or l["id"] in dead:
                     # al personal, hora a hora: primer amb els partits fins a l'hora d'ara, després afegint el següent…
                     r = None
                     # (29/11) només jugadors que juguen (previsió > 0): el 28/11 va treure Bane, Suggs i Ayton per
