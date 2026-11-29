@@ -123,6 +123,10 @@ def candidates(step_id, now, used_cards, locked_players, squad=False):
         q["ok"] = (starts(xi, q["slug"], q["name"]) if xi else q["hi"])
     # personal: els que juguen abans, després impacte, punts previstos i mitjana; equip: sense «playing soon» (el David, 2/11)
     out.sort(key=lambda q: (() if squad else (q["date"],)) + (GRADE.get(q["grade"], 6), -q["proj"], -q["avg"]))
+    if not squad:  # (29/11) diagnosi: candidats bons per ordre
+        print("::notice title=set futbol candidats::" + ", ".join(
+            f"{q['name']} ({q['pos'][0][:3] if q['pos'] else '?'}, {q['date']:%d %H:%M}Z, {q['grade']}{', ✓' if q['confirmed'] and q['ok'] else ''}{', lliure' if q['card'] in free else ''})"
+            for q in out if q["ok"] and not q["locked"])[:3500])
     return out
 
 
