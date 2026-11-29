@@ -565,7 +565,46 @@ def review(sports=("NBA",), dry=False):
                             pool[c["player"]] = cand
             pool = list(pool.values())
             lines, plan, derival = [], [], set()
-            for l in sorted(lineups, key=lambda l: -cur_val[l["id"]]):  # primer la millor (la que ha d'arribar a l'objectiu)
+            rebuilt = False
+            if mode == "CAREER":
+                # (29/11, el David: «s'ha de fer com al futbol») les alineacions que encara no han començat es refan de
+                # zero a cada revisió, igual que en fer-les: primer la que acaba més aviat, per punts previstos, sense
+                # rivals (afegint partits hora a hora) i només amb jugadors que juguen; si no surt, com abans
+                open_l = sorted([l for l in lineups if l["id"] not in locked_l],
+                                key=lambda l: min((a["game"]["date"] for a in l["taskAppearances"] if a and a.get("game")), default="9"))
+                left = list(pool)
+                picks = []
+                for _ in open_l:
+                    live_p = [c for c in left if c["proj"] > 0]
+                    times = sorted({c["game"]["date"] for c in live_p})
+                    r = None
+                    for strict in (True, False):
+                        for T in times:
+                            r = _best([c for c in live_p if c["game"]["date"] <= T], slots, cap, strict)
+                            if r:
+                                break
+                        if r:
+                            break
+                    r = r or best(left, slots, cap)
+                    if not r:
+                        break
+                    picks.append(r)
+                    used_ = {c["player"] for c in r[1]}
+                    left = [c for c in left if c["player"] not in used_]
+                if len(picks) == len(open_l):
+                    rebuilt = True
+                    for l in lineups:
+                        if l["id"] in locked_l:
+                            plan.append((l, None, cur_val[l["id"]]))
+                    for l, (v, perm) in zip(open_l, picks):
+                        plan.append((l, dict(enumerate(perm)), v))
+                        if l["id"] in dead:
+                            derival.add(l["id"])
+                        cc = [dict(info[a["anyCard"]["slug"]], game=a["game"]) for a in l["taskAppearances"]
+                              if a and a.get("game") and a["anyCard"]["slug"] in info]
+                        if not no_rivals(cc):
+                            derival.add(l["id"])
+            for l in ([] if rebuilt else sorted(lineups, key=lambda l: -cur_val[l["id"]])):  # primer la millor (la que ha d'arribar a l'objectiu)
                 if l["id"] in locked_l:
                     plan.append((l, None, cur_val[l["id"]]))
                     continue
@@ -625,17 +664,32 @@ def review(sports=("NBA",), dry=False):
             if dry:
                 lines += ["   (prova) " + t["txt"] for t in todo]
             else:
-                for _ in range(len(todo) + 1):  # una carta no pot ser a dues alineacions: es repeteix fins que tot entra
+                for _ in range(len(todo) + 2):  # una carta no pot ser a dues alineacions: es repeteix fins que tot entra
+                    prog = False
                     for t in [t for t in todo if not t.get("done")]:
                         try:
-                            d = gql(UPSERT, {"input": {"stepId": st["id"], "lineupId": t["l"]["id"], "appearances": t["apps"]}}, token=token())["upsertStepLineup"]
+                            inp = {"stepId": st["id"], "appearances": t["apps"]}
+                            if not t.get("new"):
+                                inp["lineupId"] = t["l"]["id"]
+                            d = gql(UPSERT, {"input": inp}, token=token())["upsertStepLineup"]
                             if d.get("errors"):
                                 raise RuntimeError("; ".join(e["message"] for e in d["errors"]))
-                            t["done"] = True
+                            t["done"] = prog = True
                         except Exception as e:
                             t["err"] = str(e)[:200]
                     if all(t.get("done") for t in todo):
                         break
+                    if not prog:  # (29/11, com al futbol) intercanvi encallat: s'esborra una alineació (no començada) i es refà
+                        t = next((t for t in todo if not t.get("done") and not t.get("new") and "used in a lineup" in t.get("err", "")), None)
+                        if not t:
+                            break
+                        try:
+                            DTL = """mutation($input: deleteTaskLineupInput!) { deleteTaskLineup(input: $input) { errors { message } } }"""
+                            gql(DTL, {"input": {"taskLineupId": t["l"]["id"]}}, token=token())
+                            t["new"] = True
+                        except Exception as e:
+                            t["err"] = f"no he pogut esborrar-la per refer-la: {str(e)[:150]}"
+                            break
                 lines += [("   🔁 " if t.get("done") else "   ❌ ") + t["txt"] + ("" if t.get("done") else f": {t.get('err')}") for t in todo]
                 if not any(t.get("done") for t in todo):  # res fet: només a les anotacions, sense Telegram
                     print(f"::warning title=set revisió::{label}: " + " | ".join(lines)[:3000])
