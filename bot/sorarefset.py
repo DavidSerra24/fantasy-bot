@@ -76,10 +76,15 @@ def candidates(step_id, now, used_cards, locked_players, squad=False):
     # «ocupades» del 80–90% amb partit encara no començat es mira on es fan servir i, si és enlloc, compten com a lliures
     if not squad:
         sus = [n["anyCard"]["slug"] for n in all_ if n["anyCard"]["slug"] not in free and n["anyCard"]["slug"] not in used_cards
-               and n["anyPlayer"]["slug"] in hi and n["anyPlayer"]["slug"] not in locked_players
-               and any(g and g.get("anyGame") and D(g["anyGame"]["date"]) > now for g in n.get("eligiblePlayerGameScores") or [])]
+               and n["anyPlayer"]["slug"] not in locked_players
+               # ≥80%, o qualsevol amb partit en menys de 2 h (pot sortir titular a l'onze oficial; 29/11: Ngumoha i
+               # jugadors de l'Everton titulars, amb la carta en una missió, quedaven fora perquè no eren del 80–90%)
+               and any(g and g.get("anyGame") and D(g["anyGame"]["date"]) > now
+                       and (n["anyPlayer"]["slug"] in hi or D(g["anyGame"]["date"]) < now + dt.timedelta(hours=2))
+                       for g in n.get("eligiblePlayerGameScores") or [])]
+        sus.sort(key=lambda cs: 0)  # (ordre de la llista)
         rescued = []
-        for cs in sus[:80]:
+        for cs in sus[:150]:
             try:
                 d = gql("query($s: String!) { anyCard(slug: $s) { activeTaskAppearances { __typename locked task { id } } } }", {"s": cs}, token=token())
                 ap = (d.get("anyCard") or {}).get("activeTaskAppearances") or []
