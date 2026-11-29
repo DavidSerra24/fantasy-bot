@@ -100,6 +100,48 @@ def candidates(step_id, now, used_cards, locked_players, squad=False):
                 pass
         if rescued:
             print("::notice title=set futbol::cartes que Sorare no donava com a lliures però no es fan servir enlloc: " + ", ".join(rescued)[:800])
+    # (29/11) el banc de Sorare no hi posa els jugadors marcats amb lesió («Potential injury»): Guido Rodríguez, titular
+    # a les 14:00, no hi sortia (826 cartes comunes, 723 al banc). Les que falten es busquen a les cartes del David
+    # i entren com la resta (sense punts previstos: només si surten titulars a l'onze oficial o tenen el 80–90%)
+    try:
+        have = {n["anyCard"]["slug"] for n in all_}
+        CQ = """query($after: String) { currentUser { cards(first: 100, after: $after, sport: FOOTBALL, rarities: [common]) {
+          pageInfo { hasNextPage endCursor } nodes { slug xp pictureUrl anyPositions
+            anyPlayer { slug displayName ... on Player { avg: averageScore(type: LAST_FIFTEEN_SO5_AVERAGE_SCORE) activeClub { slug
+              upcomingGames(first: 1) { id date homeTeam { slug name } awayTeam { slug name } } } } } } } } }"""
+        extra, after = [], None
+        for _ in range(40):
+            d = gql(CQ, {"after": after}, token=token())["currentUser"]["cards"]
+            for c in d["nodes"]:
+                if not c or c["slug"] in have:
+                    continue
+                pl = c.get("anyPlayer") or {}
+                g = (((pl.get("activeClub") or {}).get("upcomingGames")) or [None])[0]
+                if not g or not (now < D(g["date"]) < now + dt.timedelta(hours=14)):
+                    continue
+                extra.append({"anyCard": {"slug": c["slug"], "xp": c.get("xp"), "pictureUrl": c.get("pictureUrl")},
+                              "anyPlayer": {"slug": pl.get("slug"), "displayName": pl.get("displayName"), "avg": pl.get("avg"),
+                                            "activeClub": {"slug": (pl.get("activeClub") or {}).get("slug")}},
+                              "positions": c.get("anyPositions") or [], "position": (c.get("anyPositions") or [None])[0],
+                              "eligiblePlayerGameScores": [{"anyGame": g, "projectedScore": 0, "projection": None}], "_extra": True})
+            if not d["pageInfo"]["hasNextPage"]:
+                break
+            after = d["pageInfo"]["endCursor"]
+        for n in extra:  # lliure si no és en cap alineació (o només en missions / tauler d'equip)
+            if D(n["eligiblePlayerGameScores"][0]["anyGame"]["date"]) < now + dt.timedelta(hours=2):
+                try:
+                    ap = (gql("query($s: String!) { anyCard(slug: $s) { activeTaskAppearances { __typename } } }", {"s": n["anyCard"]["slug"]}, token=token()).get("anyCard") or {}).get("activeTaskAppearances") or []
+                    if all("Picker" in a["__typename"] for a in ap):
+                        free.add(n["anyCard"]["slug"])
+                except Exception:
+                    pass
+            elif squad:
+                free.add(n["anyCard"]["slug"])
+        all_ = list(all_) + extra
+        if extra:
+            print("::notice title=set futbol fora del banc::" + ", ".join(f"{n['anyPlayer']['displayName']} ({n['eligiblePlayerGameScores'][0]['anyGame']['date'][11:16]}Z)" for n in extra)[:1500])
+    except Exception as e:
+        print(f"::warning title=set futbol cartes fora del banc::{type(e).__name__}: {str(e)[:200]}")
     for n in all_:
         p, c = n["anyPlayer"], n["anyCard"]
         # al tauler d'equip es pot posar qualsevol carta, encara que ja sigui en una alineació del personal (el David, 2/11)
