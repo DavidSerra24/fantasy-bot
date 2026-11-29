@@ -127,6 +127,9 @@ def candidates(step_id, now, used_cards, locked_players, squad=False):
         print("::notice title=set futbol candidats::" + ", ".join(
             f"{q['name']} ({q['pos'][0][:3] if q['pos'] else '?'}, {q['date']:%d %H:%M}Z, {q['grade']}{', ✓' if q['confirmed'] and q['ok'] else ''}{', lliure' if q['card'] in free else ''})"
             for q in out if q["ok"] and not q["locked"])[:3500])
+        print("::notice title=set futbol fora::" + ", ".join(
+            f"{q['name']} ({q['team']}, {q['date']:%d %H:%M}Z, onze {'sí' if q['confirmed'] else 'no'}, {'lliure' if q['card'] in free else 'ocupada'}, {'bloq' if q['locked'] else ''})"
+            for q in out if not q["ok"] and q["date"] < now + dt.timedelta(hours=3))[:3500])
     return out
 
 
