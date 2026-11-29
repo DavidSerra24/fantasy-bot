@@ -579,8 +579,11 @@ def review(sports=("NBA",), dry=False):
                 if not no_rivals(cur_cards):
                     # al personal, hora a hora: primer amb els partits fins a l'hora d'ara, després afegint el següent…
                     r = None
-                    for T in ([None] if mode != "CAREER" else sorted({c["game"]["date"] for c in pool})):
-                        r = _best_fill(pool if T is None else [c for c in pool if c["game"]["date"] <= T], slots, cap, fx, True)
+                    # (29/11) només jugadors que juguen (previsió > 0): el 28/11 va treure Bane, Suggs i Ayton per
+                    # Vučević, Castleton i Richardson (previsió 0) en lloc de passar al partit següent
+                    live_p = [c for c in pool if c["proj"] > 0]
+                    for T in ([None] if mode != "CAREER" else sorted({c["game"]["date"] for c in live_p})):
+                        r = _best_fill(live_p if T is None else [c for c in live_p if c["game"]["date"] <= T], slots, cap, fx, True)
                         if r:
                             break
                     if r:
