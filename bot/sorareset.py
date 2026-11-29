@@ -134,6 +134,21 @@ def bench(step_id, used=False):
     return out
 
 
+def inj_proj(c, g, now):
+    """Punts previstos a la revisió (29/11, el David: «si un jugador lesionat té punts projectats…»): un jugador amb
+    lesió marcada (GTD) compta amb la previsió de RotoWire si el seu partit comença d'aquí a menys de 15 min (ja s'ha
+    decidit si juga: si no, la previsió és 0); si juga més tard, compta 0, perquè l'alineació es bloqueja abans de
+    saber-ho."""
+    pr = g.get("projectedScore") or 0
+    if not c.get("inj"):
+        return pr
+    try:
+        d = dt.datetime.fromisoformat(g["anyGame"]["date"].replace("Z", "+00:00"))
+    except Exception:
+        return 0
+    return pr if d - now < dt.timedelta(minutes=15) else 0
+
+
 def no_rivals(players):
     """Cap parell de jugadors del mateix partit i d'equips diferents (decisió del David, 4/11)."""
     seen = {}
@@ -242,7 +257,9 @@ def run(dry=False, sports=("NBA",), scan=False):
             # tauler d'equip: qualsevol carta, encara que ja sigui en una alineació del personal (decisió del David, 4/11)
             for n in bench(st["id"], used=(mode == "SQUAD")):
                 p = n["anyPlayer"]
-                if p["slug"] in used or p.get("activeInjuries"):
+                # (29/11) els GTD (dubte, «game-time decision») amb punts previstos sí que poden entrar: RotoWire els posa
+                # a 0 quan queden descartats; a les revisions, si encara no se sap res, es canvien (vegeu inj_proj)
+                if p["slug"] in used:
                     continue
                 games = [g for g in n.get("eligiblePlayerGameScores") or [] if g and g.get("anyGame")
                          and dt.datetime.fromisoformat(g["anyGame"]["date"].replace("Z", "+00:00")) > now + dt.timedelta(minutes=5)]
@@ -542,7 +559,7 @@ def review(sports=("NBA",), dry=False):
                         continue
                     c = info.get(a["anyCard"]["slug"]) or {"card": a["anyCard"]["slug"], "player": a["anyPlayer"]["slug"], "name": a["anyPlayer"]["displayName"], "stars": 0, "positions": [], "games": []}
                     g = next((g for g in c["games"] if a.get("game") and g["anyGame"]["id"] == a["game"]["id"]), {})
-                    proj = 0 if c.get("inj") else (g.get("projectedScore") or 0)
+                    proj = inj_proj(c, g, now)
                     val += proj
                     if proj <= 0 and l["id"] not in locked_l:
                         dead.add(l["id"])  # (29/11) hi ha un jugador que no jugarà (Davis, 0 punts)
@@ -559,7 +576,7 @@ def review(sports=("NBA",), dry=False):
                 for g in c["games"]:
                     d = D(g["anyGame"]["date"])
                     if now + dt.timedelta(seconds=40) < d < start + dt.timedelta(hours=12):
-                        cand = dict(c, proj=0 if c["inj"] else (g.get("projectedScore") or 0), game=g["anyGame"])
+                        cand = dict(c, proj=inj_proj(c, g, now), game=g["anyGame"])
                         cur = pool.get(c["player"])
                         if not cur or (cand["bonus"], cand["xp"], cand["proj"]) > (cur["bonus"], cur["xp"], cur["proj"]):
                             pool[c["player"]] = cand
