@@ -3,9 +3,13 @@ from bot import sorarefset as F
 b = F.gql_step({"m": "CAREER"})["currentUser"]["setBoard"]
 st = b["myCurrentStep"]
 for name, f in (("tots", {"includeUsed": True}), ("lliures", {})):
-    for n in F.bench(st["id"], f):
+    out, after, pages, more = [], None, 0, True
+    while more and pages < 60:
+        d = gql(F.BENCH, {"st": st["id"], "after": after, "f": f}, token=token())["currentUser"]["step"]["myFilteredBench"]
+        out += [n for n in d["nodes"] if n]; pages += 1
+        more = d["pageInfo"]["hasNextPage"]; after = d["pageInfo"]["endCursor"]
+    print("PROBE", name, "pages", pages, "cards", len(out), "more", more)
+    for i, n in enumerate(out):
         if "mitri" in n["anyPlayer"]["displayName"].lower():
-            gs = [(g["anyGame"]["date"], (g.get("projection") or {}).get("grade")) for g in n.get("eligiblePlayerGameScores") or [] if g and g.get("anyGame")]
-            print("PROBE", name, n["anyPlayer"]["displayName"], n["anyPlayer"]["slug"], n["anyCard"]["slug"], (n["anyPlayer"].get("activeClub") or {}).get("slug"), gs[:3])
-            d = gql("query($s: String!) { anyCard(slug: $s) { activeTaskAppearances { __typename locked task { id } } } }", {"s": n["anyCard"]["slug"]}, token=token())
-            print("PROBE ap", d)
+            gs = [g["anyGame"]["date"] for g in n.get("eligiblePlayerGameScores") or [] if g and g.get("anyGame")]
+            print("PROBE", name, "pos", i, n["anyPlayer"]["displayName"], n["anyCard"]["slug"], gs[:2])
