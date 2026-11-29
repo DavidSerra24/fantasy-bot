@@ -1,6 +1,6 @@
 from bot.sorare import gql, token
 from bot import sorarefset as F
-b = F.gql_step({"m": "CAREER"})["currentUser"]["setBoard"]
+b = F.gql_step({"m": "SQUAD"})["currentUser"]["setBoard"]
 st = b["myCurrentStep"]
 for name, f in (("tots", {"includeUsed": True}), ("lliures", {})):
     out, after, pages, more = [], None, 0, True
