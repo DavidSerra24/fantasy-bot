@@ -60,7 +60,7 @@ PREVIEW = """query($slug: String!, $a: [So5AppearanceInput!]!) { so5 { so5Leader
 
 def bench(slug, rng=None, pos=None):
     out, after = [], None
-    for _ in range(20):
+    for _ in range(80):  # (29/11) sense tallar el banc (al Set es tallava a 15 pàgines de 25)
         d = gql(BENCH, {"slug": slug, "r": rng, "after": after, "pos": pos}, token=token())["so5"]["so5Leaderboard"]["myBench"]
         out += [n for n in d["nodes"] if n]
         if not d["pageInfo"]["hasNextPage"]:
