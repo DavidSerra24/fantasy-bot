@@ -125,7 +125,7 @@ UPSERT = """mutation($input: upsertStepLineupInput!) { upsertStepLineup(input: $
 
 def bench(step_id, used=False):
     out, after = [], None
-    for _ in range(10):
+    for _ in range(80):  # (29/11) el banc pot tenir moltes pàgines
         d = gql(BENCH, {"st": step_id, "after": after, "f": {"includeUsed": True} if used else {}}, token=token())["currentUser"]["step"]["myFilteredBench"]
         out += [n for n in d["nodes"] if n]
         if not d["pageInfo"]["hasNextPage"]:

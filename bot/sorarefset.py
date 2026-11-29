@@ -54,7 +54,7 @@ D = lambda x: dt.datetime.fromisoformat(x.replace("Z", "+00:00"))
 
 def bench(step_id, f):
     out, after = [], None
-    for _ in range(15):
+    for _ in range(80):  # (29/11) abans 15 pàgines: el banc en té 25 i Dimitrievski (posició 658) no hi sortia
         d = gql(BENCH, {"st": step_id, "after": after, "f": f}, token=token())["currentUser"]["step"]["myFilteredBench"]
         out += [n for n in d["nodes"] if n]
         if not d["pageInfo"]["hasNextPage"]:
