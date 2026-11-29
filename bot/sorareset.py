@@ -596,7 +596,14 @@ def review(sports=("NBA",), dry=False):
                     for l in lineups:
                         if l["id"] in locked_l:
                             plan.append((l, None, cur_val[l["id"]]))
-                    for l, (v, perm) in zip(open_l, picks):
+                    # cada alineació nova va a l'alineació actual amb més jugadors en comú (menys canvis)
+                    cur_p = {l["id"]: {a["anyPlayer"]["slug"] for a in l["taskAppearances"] if a} for l in open_l}
+                    pairs, free_l = [], list(open_l)
+                    for v, perm in sorted(picks, key=lambda r: -max(len(cur_p[l["id"]] & {c["player"] for c in r[1]}) for l in open_l)):
+                        l = max(free_l, key=lambda l: len(cur_p[l["id"]] & {c["player"] for c in perm}))
+                        free_l.remove(l)
+                        pairs.append((l, (v, perm)))
+                    for l, (v, perm) in pairs:
                         plan.append((l, dict(enumerate(perm)), v))
                         if l["id"] in dead:
                             derival.add(l["id"])
