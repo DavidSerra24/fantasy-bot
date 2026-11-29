@@ -127,6 +127,20 @@ def candidates(step_id, now, used_cards, locked_players, squad=False):
             if not d["pageInfo"]["hasNextPage"]:
                 break
             after = d["pageInfo"]["endCursor"]
+        # punts previstos i lletra d'impacte (anyPlayer.playerGameScore), perquè competeixin com la resta
+        projc = {}
+        for n in extra:
+            ps, gid = n["anyPlayer"]["slug"], n["eligiblePlayerGameScores"][0]["anyGame"]["id"].split(":")[-1]
+            if (ps, gid) not in projc:
+                try:
+                    r = gql("""query($s: String!, $g: ID!) { anyPlayer(slug: $s) { ... on Player { playerGameScore(gameId: $g) {
+                              projectedScore ... on PlayerGameScore { projection { grade } } } } } }""", {"s": ps, "g": gid}, token=token())
+                    projc[(ps, gid)] = ((r.get("anyPlayer") or {}).get("playerGameScore") or {})
+                except Exception:
+                    projc[(ps, gid)] = {}
+            pg_ = projc[(ps, gid)]
+            n["eligiblePlayerGameScores"][0]["projectedScore"] = pg_.get("projectedScore") or 0
+            n["eligiblePlayerGameScores"][0]["projection"] = pg_.get("projection")
         for n in extra:  # lliure si no és en cap alineació (o només en missions / tauler d'equip)
             if D(n["eligiblePlayerGameScores"][0]["anyGame"]["date"]) < now + dt.timedelta(hours=2):
                 try:
