@@ -46,7 +46,7 @@ def si_odds():
             for rng, v in (({"min": 8000, "max": 8999}, 0.8), ({"min": 9000}, 0.9)):
                 for pos in (None, ["Goalkeeper"]):
                     after = None
-                    for _ in range(15):
+                    for _ in range(80):
                         d = gql(ODDS, {"s": lb["slug"], "r": rng, "after": after, "pos": pos}, token=token())["so5"]["so5Leaderboard"]["myBench"]
                         for n in d["nodes"]:
                             if n:
@@ -65,7 +65,7 @@ def si_odds():
             continue
         for rng, v in (({"min": 8000, "max": 8999}, 0.8), ({"min": 9000}, 0.9)):
             after = None
-            for _ in range(15):
+            for _ in range(80):
                 try:
                     d = gql(SETODDS, {"st": sid, "after": after, "f": {"starterOddsBasisPointsRange": rng}}, token=token())["currentUser"]["step"]["myFilteredBench"]
                 except Exception:
@@ -181,9 +181,9 @@ def priority(t):
     return best
 
 
-TASK = """query($id: ID!) { currentUser { task(id: $id) { ... on DecisivePlayerPickerTask { id title description maxAppearancesCount mode rarity expired aasmState decisiveActions decisiveStats { name shortName }
+TASK = """query($id: ID!, $after: String) { currentUser { task(id: $id) { ... on DecisivePlayerPickerTask { id title description maxAppearancesCount mode rarity expired aasmState decisiveActions decisiveStats { name shortName }
   taskAppearances { id index status anyCard { slug pictureUrl } anyPlayer { displayName slug } game { id date } }
-  pickableGames(first: 60) { nodes { game { id date homeTeam { name } awayTeam { name } } cards { slug xp rarityTyped pictureUrl anyPlayer { displayName slug } } } } } } } }"""
+  pickableGames(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { game { id date homeTeam { name } awayTeam { name } } cards { slug xp rarityTyped pictureUrl anyPlayer { displayName slug } } } } } } } }"""
 FORM = """query($s: String!) { anyPlayer(slug: $s) { displayName
   ... on Player { allPlayerGameScores(first: 20) { nodes { anyGame { date } ... on PlayerGameScore { positiveDecisiveStats { stat statValue } }
     anyPlayerGameStats { ... on PlayerGameStats { gameStarted minsPlayed %s } } } } } } }"""
@@ -380,6 +380,19 @@ def run(dry=False):
     for pri, rarity, t in all_tasks:
         tid = t["id"].split(":")[-1]
         task = gql(TASK, {"id": tid}, token=token())["currentUser"]["task"]
+        # (29/11) totes les pàgines de partits (abans 60, sense passar pàgina; al Set es perdien cartes per una pàgina tallada)
+        try:
+            pg = (task or {}).get("pickableGames") or {}
+            for _ in range(30):
+                if not (pg.get("pageInfo") or {}).get("hasNextPage"):
+                    break
+                nxt = gql(TASK, {"id": tid, "after": pg["pageInfo"]["endCursor"]}, token=token())["currentUser"]["task"]["pickableGames"]
+                task["pickableGames"]["nodes"] += nxt.get("nodes") or []
+                pg = nxt
+            print(f"::notice title=missions partits::{task.get('title')}: {len((task.get('pickableGames') or {}).get('nodes') or [])} partits, "
+                  f"{sum(len(n.get('cards') or []) for n in (task.get('pickableGames') or {}).get('nodes') or [])} cartes")
+        except Exception as e:
+            print(f"::warning title=missions pàgines::{str(e)[:150]}")
         nba = t["sport"] == "NBA"
         if task and not dry:  # estat dels picks per al resum del matí (12/11)
             try:
