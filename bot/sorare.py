@@ -282,6 +282,7 @@ if __name__ == "__main__":
          "probe13": lambda: __import__("bot.sorareprobe13"),
          "probe14": lambda: __import__("bot.sorareprobe14"),
          "probe15": lambda: __import__("bot.sorareprobe15"),
+         "probe16": lambda: __import__("bot.sorareprobe16"),
          "gironalist": lambda: __import__("bot.gironalist"),
          "gironanow": lambda: __import__("bot.gironanow"),
          "tgpeek": lambda: print("::notice title=tgpeek::" + __import__("json").dumps([{k: (v if k != "callback_query" else {"data": v.get("data"), "date": (v.get("message") or {}).get("date")}) for k, v in u.items() if k in ("update_id", "callback_query")} | {"text": ((u.get("message") or {}).get("text") or "")[:40]} for u in __import__("requests").get(f"https://api.telegram.org/bot{__import__('os').getenv('TELEGRAM_BOT_TOKEN')}/getUpdates", params={"timeout": 0}, timeout=20).json().get("result", [])], ensure_ascii=False)[:3000] + " ¶ webhook: " + str(__import__("requests").get(f"https://api.telegram.org/bot{__import__('os').getenv('TELEGRAM_BOT_TOKEN')}/getWebhookInfo", timeout=20).json())[:500]),
