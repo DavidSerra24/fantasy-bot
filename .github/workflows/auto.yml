@@ -78,3 +78,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST repos/${{ github.repository }}/actions/workflows/auto.yml/dispatches -f ref=main || true
+      # (30/11) si no hi havia feina, l'execució acabava sense encadenar la següent i, com que GitHub no va arrencar
+      # cap execució programada de 13:50 a 22:40, el bot va estar aturat tota la tarda: ara espera 25 min i encadena igualment
+      - name: Esperar i encadenar (sense feina)
+        if: steps.plan.outputs.has != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sleep 1500 && (gh api -X POST repos/${{ github.repository }}/actions/workflows/auto.yml/dispatches -f ref=main || true)
