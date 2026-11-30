@@ -1,9 +1,7 @@
 from bot.sorare import gql, token
-d = gql("""query { anyPlayer(slug: "xavi-simons") { displayName ... on Player { activeClub { upcomingGames(first: 1) { id date } } } } }""", token=token())
-print("PROBE", d)
-g = d["anyPlayer"]["activeClub"]["upcomingGames"][0]["id"].split(":")[-1]
-for q in ("""query($g: ID!) { anyPlayer(slug: "xavi-simons") { ... on Player { playerGameScore(gameId: $g) { projectedScore ... on PlayerGameScore { projection { grade score } } } } } }""",):
+for q in ("""query { anyPlayer(slug: "guido-rodriguez") { ... on Player { allPlayerGameScores(first: 1) { nodes { score anyGame { id date } ... on PlayerGameScore { projection { grade score } anyPlayerGameStats { ... on PlayerGameStats { minsPlayed gameStarted } } } } } } } }""",
+          """query { anyPlayer(slug: "guido-rodriguez") { ... on Player { allPlayerGameScores(first: 1) { nodes { score anyGame { id date } ... on PlayerGameScore { projection { grade score } playerGameStats { minsPlayed gameStarted } } } } } } }"""):
     try:
-        print("PROBE", gql(q, {"g": g}, token=token()))
+        print("PROBE", gql(q, token=token()))
     except Exception as e:
-        print("PROBE ERR", str(e)[:300])
+        print("PROBE ERR", str(e)[:400])
