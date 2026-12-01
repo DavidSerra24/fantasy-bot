@@ -24,18 +24,48 @@ def teams_of(card):
     return (m.group(1).strip(), m.group(2).strip()) if m else None
 
 
-def specials(cards):
+def card_info(pg, jid):
+    """Text de les regles del joc (data-info), sense etiquetes."""
+    try:
+        h = pg.evaluate("(id) => { const e = document.querySelector('#juego-' + id + ' [data-info]'); return e ? e.getAttribute('data-info') : ''; }", jid) or ""
+    except Exception:
+        h = ""
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).strip()
+
+
+def _split_teams(txt):
+    return [t.strip(" .") for t in re.split(r",\s*|\s+(?:o|y|i)\s+", txt) if t.strip(" .")]
+
+
+def kind_of(card, info=""):
+    """(30/11) tipus de joc especial: ("pair", (A, B)) «Puntos en el X - Y»; ("teams", [A, B, …]) «Selecciona N
+    jugadores de A, B, C o D» (p. ex. «Adelantados jornada 23»); ("copa", [equips]) gols de la Copa del Rey."""
+    t = teams_of(card)
+    if t:
+        return "pair", t
+    if re.search(r"copa del rey", info, re.I):
+        m = re.search(r"Filtro de equipos:\s*(.+?)(?:\.|$)", info)
+        return "copa", (_split_teams(m.group(1)) if m else [])
+    m = re.search(r"jugadores de (.+?)\.\s", info + " ")
+    if m:
+        teams = _split_teams(m.group(1))
+        if len(teams) >= 2:
+            return "teams", teams
+    return None
+
+
+def specials(cards, infos=None):
     out = []
     for c in cards:
         if any((c["label"] or "").startswith(x[0] + " ·") for x in COMPS):
             continue
-        if re.search(r"revulsivo|antagonista|resiliencia|copa", (c["label"] or "") + " " + (c["title"] or ""), re.I):
+        if re.search(r"revulsivo|antagonista|resiliencia", (c["label"] or "") + " " + (c["title"] or ""), re.I):
             continue
         if c["hours"] is None or c["hours"] <= 0:
             continue
-        t = teams_of(c)
-        if t:
-            out.append((c, t))
+        k = kind_of(c, (infos or {}).get(c["id"], ""))
+        if k:
+            out.append((c, k))
     return out
 
 
@@ -191,17 +221,24 @@ def run(dry=False, final=False, only=None):
         login_futbolfantasy(pg)
         save_session(ctx, "futbolfantasy")
         allc = ff.cards(pg)
-        todo = [(c, t) for c, t in specials(allc) if not only or c["id"] == only]
+        infos = {c["id"]: card_info(pg, c["id"]) for c in allc if not any((c["label"] or "").startswith(x[0] + " ·") for x in COMPS)}
+        sp = specials(allc, infos)
+        todo = [(c, k) for c, k in sp if not only or c["id"] == only]
         from bot.web import save_json
-        save_json("ff_specials.json", {c["id"]: c["end"] for c, _ in specials(allc) if c["end"]})
-        print("::notice title=FF especials::" + " | ".join(f"{c['id']} {c['label']} / {c['title']} → {t} · buits {c['empty']} · {c['hours']:.1f} h" for c, t in todo)[:3000])
+        save_json("ff_specials.json", {c["id"]: c["end"] for c, _ in sp if c["end"]})
+        print("::notice title=FF especials::" + " | ".join(f"{c['id']} {c['label']} / {c['title']} → {k} · buits {c['empty']} · {c['hours']:.1f} h" for c, k in todo)[:3000])
         if not todo:
-            print("::notice title=FF especials::cap joc especial de partit obert · cartes: "
+            print("::notice title=FF especials::cap joc especial obert · cartes: "
                   + " | ".join(f"{c['id']} {c['label']} / {c['title']}" for c in allc)[:3000])
         sctx = spg = None
-        for card, (ta, tb) in todo:
+        copa_jobs = []
+        for card, (kind, tinfo) in todo:
             label = f"{card['label'] or card['title']}"
+            if kind == "copa":  # (30/11) gols de la Copa del Rey: bot/copa.py (un davanter per equip), després
+                copa_jobs.append((card["id"], tinfo))
+                continue
             deadline = dt.datetime.now(MADRID) + dt.timedelta(hours=card["hours"])
+            ta, tb = (tinfo if kind == "pair" else (tinfo[0], tinfo[1]))
             if spg is None:
                 sctx = new_context(b, "sorareinside")
                 spg = sctx.new_page()
@@ -215,6 +252,12 @@ def run(dry=False, final=False, only=None):
                     print(f"::notice title=FF especials::{name}: {type(e).__name__} {str(e)[:100]}")
                     continue
                 order = d.get("_order") or []
+                if kind == "teams":  # tots els equips del joc a la mateixa competició
+                    found = [next((t for t in order if team_match(x, t)), None) for x in tinfo]
+                    if all(found):
+                        sidata, teams, comp_slug = d, tuple(found), slug
+                        break
+                    continue
                 A = next((t for t in order if team_match(ta, t)), None)
                 B = next((t for t in order if team_match(tb, t)), None)
                 # (26/11) un equip amb un altre nom a SorareInside (Iberia 1999 = «FC Saburtalo Tbilisi»): n'hi ha prou
@@ -229,6 +272,9 @@ def run(dry=False, final=False, only=None):
                 if A and B:
                     sidata, teams, comp_slug = d, (A, B), slug
                     break
+            if not sidata and kind == "teams":
+                report.append(f"⚠️ {label}: no trobo {', '.join(tinfo)} a SorareInside")
+                continue
             if not sidata:  # (26/11) Conference League: SorareInside no la té → alineació probable de futbolfantasy.com
                 r = ff_fallback(pg, spg, card, ta, tb, dry, report, label, deadline)
                 if r is not None:
@@ -240,8 +286,14 @@ def run(dry=False, final=False, only=None):
                 official = ff.official_lineups(comp_slug, deadline, sidata, wait_until=deadline.astimezone(dt.timezone.utc) - dt.timedelta(minutes=20), log=olog)
             cands = [c for c in ff.candidates(sidata, official) if c["team"] in teams]
             cands.sort(key=lambda c: (-c["ps"], c["idx"]))
-            report.append(apply_pick(pg, card, label + f" ({teams[0]} – {teams[1]})", [dict(c, name=c["si"]) for c in cands], dry))
+            report.append(apply_pick(pg, card, label + f" ({' – '.join(teams)})", [dict(c, name=c["si"]) for c in cands], dry))
         b.close()
+    for jid, tms in copa_jobs:
+        try:
+            from bot import copa
+            copa.run(dry, jid=jid, teams=tms)
+        except Exception as e:
+            report.append(f"⚠️ Copa del Rey ({jid}): {type(e).__name__}: {str(e)[:200]}")
     for l in report:
         print("::notice title=FF especial::" + l)
     if report and not dry:

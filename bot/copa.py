@@ -27,12 +27,18 @@ PLAYERS_JS = """(url) => [...document.querySelectorAll('[class*="jugador_"]')].m
 confirmed = []  # equips amb l'onze oficial ja publicat
 
 
-def copa_players(pg):
+def _slug(t):
+    return re.sub(r"[^a-z]", "", ff.plain(t).lower().split()[-1]) if t else ""
+
+
+def copa_players(pg, only=None):
     pg.goto(f"{FF}/copa-del-rey/posibles-alineaciones", wait_until="domcontentloaded", timeout=60000)
     pg.wait_for_timeout(3000)
     links = pg.evaluate("() => [...new Set([...document.querySelectorAll('a[href*=\"/partidos/\"]')].map(a => a.href.split('#')[0]))]")
     teams = ("espanyol", "elche", "villarreal", "rayo", "malaga", "alaves", "levante", "betis", "celta", "valencia",
              "getafe", "osasuna", "athletic", "sevilla", "racing", "deportivo")
+    if only:  # (30/11) equips del «Filtro de equipos» del joc
+        teams = tuple(_slug(t) for t in only)
     links = [u for u in links if u.rstrip("/").split("-")[-1] in teams]
     out, copa = [], []
     confirmed.clear()
@@ -51,14 +57,14 @@ def copa_players(pg):
     return copa, out
 
 
-def run(dry=False, jid="1051"):
+def run(dry=False, jid="1051", teams=None):
     report = []
     with sync_playwright() as p:
         b = p.chromium.launch()
         ctx = new_context(b, "futbolfantasy")
         pg = ctx.new_page()
         login_futbolfantasy(pg)
-        links, players = copa_players(pg)
+        links, players = copa_players(pg, teams)
         report.append(f"Partits llegits: {len(links)}, jugadors: {len(players)}; onzes oficials: {', '.join(confirmed) or 'cap encara'}")
         print("::notice title=links::" + " | ".join(links))
         # posició i equip de cada jugador al selector del joc
@@ -89,7 +95,7 @@ def run(dry=False, jid="1051"):
             k = c["team"]
             if k not in best or (c["pct"], c["media"], -c["idx"]) > (best[k]["pct"], best[k]["media"], -best[k]["idx"]):
                 best[k] = c
-        pick = sorted(best.values(), key=lambda c: (-c["pct"], -c["media"]))[:16]
+        pick = sorted(best.values(), key=lambda c: (-c["pct"], -c["media"]))[:(len(me["slots"]) if me and me.get("slots") else 16)]
         names = ", ".join(f"{c['ff']} ({c['url'].rstrip('/').split('-')[-1]})" for c in pick)
         got = {c['url'] for c in pick}
         report.append("Sense davanter a l'onze probable: " + (", ".join(u.rstrip('/').split('-')[-1] for u in links if u not in got) or "cap"))

@@ -623,6 +623,8 @@ def run(max_hours=20.0, only=None, dry=False, final=False, extras_hours=None):
         login_futbolfantasy(pg)
         save_session(ctx, "futbolfantasy")
         allc = cards(pg)
+        from bot.ffspecial import card_info
+        infos = {c["id"]: card_info(pg, c["id"]) for c in allc if not any(c["label"].startswith(x[0] + " ·") for x in COMPS)}
         save_json("deadlines_ff.json", {c["label"]: c["end"] for c in allc if c["end"]})
         sctx = spg = None
         allc.sort(key=lambda c: c["hours"] if c["hours"] is not None else 1e9)  # primer el que tanca abans
@@ -634,8 +636,8 @@ def run(max_hours=20.0, only=None, dry=False, final=False, extras_hours=None):
             if not comp:
                 if re.search(r"revulsivo|antagonista|resiliencia", g["label"] + " " + g["title"], re.I):
                     continue  # els fa bot/extras.py
-                from bot.ffspecial import teams_of
-                if g["empty"] and h <= (extras_hours or max_hours) and not teams_of(g):  # els de partit els fa bot/ffspecial.py
+                from bot.ffspecial import kind_of
+                if g["empty"] and h <= (extras_hours or max_hours) and not kind_of(g, infos.get(g["id"], "")):  # els fa bot/ffspecial.py
                     report.append(f"✋ {g['label'] or g['title']}: pendent (joc especial, encara no automatitzat)")
                 continue
             label, slug, (country, league) = comp
