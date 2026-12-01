@@ -27,7 +27,8 @@ def teams_of(card):
 def card_info(pg, jid):
     """Text de les regles del joc (data-info), sense etiquetes."""
     try:
-        h = pg.evaluate("(id) => { const e = document.querySelector('#juego-' + id + ' [data-info]'); return e ? e.getAttribute('data-info') : ''; }", jid) or ""
+        h = pg.evaluate("""(id) => { const j = document.querySelector('#juego-' + id); if (!j) return '';
+            const e = j.querySelector('[data-info]'); return (j.innerText || '').slice(0, 300) + ' ' + (e ? e.getAttribute('data-info') : ''); }""", jid) or ""
     except Exception:
         h = ""
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).strip()
