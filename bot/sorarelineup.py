@@ -1344,19 +1344,24 @@ def run(mode="dry", live=False):
                 # All Star Rare: si no hi ha prou jugadors amb ≥80%, s'agafen els de més % (70%, 60%…), per impacte (el David, 3/11);
                 # amb rare_max (13/11), així fins a 4 alineacions
                 n0 = n
-                for floor in range(7000, (floor_min if (maxed or one) else 2000) - 1, -1000):
+                # (1/12, el David: «el bot pot repetir jugadors, si és necessari») abans de baixar de franja, un jugador
+                # del ≥80% ja alineat pot repetir amb una altra carta seva (mai la mateixa carta)
+                tries = [(8000, True)] + [(f, rp_) for f in range(7000, (floor_min if (maxed or one) else 2000) - 1, -1000) for rp_ in (False, True)]
+                for floor, rp_ in tries:
                     pool2 = [q for q in cards(lb, floor, rarities=rar_ok, skip={q["card"] for _, p_, _ in plan for q in p_})
-                             if q["player"] not in used[rarity]]
+                             if rp_ or q["player"] not in used[rarity]]
                     if not (girona_rare_allstar if rarity == "rare" else gir_ok):
                         pool2 = [q for q in pool2 if not q["girona"]]
                     pick = build(pool2, CLASSIC)
                     if pick:
+                        dup_ = {q["player"] for q in pick} & used[rarity]
                         cap = captain(pick)
                         n += 1; made += 1
                         used[rarity] |= {q["player"] for q in pick}
                         plan.append((lb, pick, cap))
                         low = [q["name"] + f" ({80 - 10 * q['tier']}%)" for q in pick if q.get("tier")]
-                        rep.append(f"🃏 {lb['displayName']} #{n} (amb jugadors de menys del 80%: {', '.join(low)}): {describe(pick, cap)} · {preview(lb, pick, cap)}")
+                        low += [q["name"] + " 🔁" for q in pick if q["player"] in dup_]
+                        rep.append(f"🃏 {lb['displayName']} #{n} ({'amb jugadors de menys del 80% o repetits' if low else 'extra'}: {', '.join(low)}): {describe(pick, cap)} · {preview(lb, pick, cap)}")
                         break
                 if n == n0:
                     try:
