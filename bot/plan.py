@@ -187,7 +187,7 @@ def plan(now=None, done=None, fast_only=False):
         if due(k, kt - dt.timedelta(minutes=45), kt):
             add(k, kt - dt.timedelta(minutes=45), "misterxi", comp, kt)
     # Extra de la Copa del Rey: revisió 40 min abans que tanqui (onzes oficials dels primers partits)
-    if ffd.get("Extras"):
+    if False and ffd.get("Extras"):  # (1/12) ara ho fa bot/ffspecial.py (revisió 50 min abans, amb l'id del joc)
         CT = dt.datetime.strptime(ffd["Extras"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=MADRID).astimezone(UTC)
         k = f"copa-final:{CT.isoformat()}"
         if due(k, CT - dt.timedelta(minutes=40), CT):
