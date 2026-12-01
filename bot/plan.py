@@ -109,7 +109,10 @@ def plan(now=None, done=None, fast_only=False):
                 info.append(f"{comp}: error llegint Predicted11 ({e})")
         K = ff_deadline(comp, ffd) or (D + dt.timedelta(hours=2) if D else None)
         if comp in ("laliga", "laliga2") and (D or K):
-            KICK[comp] = (D + dt.timedelta(hours=2) if D else K).isoformat()  # primer partit de la jornada (Mister)
+            # primer partit de la jornada (Mister). (1/12) primer el joc de jornada de FutbolFantasy («LaLiga · J15»):
+            # Predicted11 tenia oberta la jornada dels partits avançats (2/12) i el bot creia que la jornada del Mister
+            # començava el 2/12, i no pujava amb saldo negatiu («sense diners»)
+            KICK[comp] = (K if K else D + dt.timedelta(hours=2)).isoformat()
         if D and D > now:
             info.append(f"{comp}: Predicted11 tanca {D.astimezone(MADRID):%a %d %H:%M}")
             # cada matí s'omple (o s'actualitza) tot el que és obert; la revisió final és sempre 50 min abans
