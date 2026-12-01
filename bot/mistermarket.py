@@ -494,7 +494,9 @@ def run(dry=False, retira=(), force=()):
                 # Dia de la jornada: el saldo no pot ser negatiu quan comença (0 punts). Les pujes es resolen a les 5:00;
                 # si la propera resolució és abans del primer partit, les pujes pendents també compten.
                 kick = kickoff(name)
-                early = bool(kick and next_resolution() < kick)  # les pujes d'avui es resolen abans de començar
+                # només l'última resolució abans de començar (1/12: amb la jornada a dies vista no pujava «sense diners»;
+                # després encara hi ha dies per vendre i saldar el deute)
+                early = bool(kick and next_resolution() < kick < next_resolution() + dt.timedelta(days=1))
                 onsale_val = sum(q["value"] for q in squad if q["onsale"]) + sum(q["value"] for q in sales)
                 bids_val = sum(m["price"] for m in market if m["mine"])
                 projected = bal + onsale_val - (bids_val if early else 0)
