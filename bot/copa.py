@@ -125,31 +125,23 @@ def run(dry=False, jid="1051", teams=None):
             out_ids = [i for i in card["ids"] if i not in {c["ffid"] for c in pick}] if card else []
             todo = [c for c in pick if c["ffid"] not in have]
             names = load_json("copa_pick.json", {})
-            if out_ids:  # revisió: es canvia directament a la casella (clic → buscador → nou jugador)
-                swaps = []
-                for oid, new in zip(out_ids, todo):
+            if out_ids:  # revisió: es treuen els que ja no hi són i després s'omplen les places buides
+                gone = []
+                for oid in out_ids:
                     pg.goto(f"{FF}/fantasy/activas", wait_until="domcontentloaded"); pg.wait_for_timeout(2500)
                     inject(pg, "ff")
-                    cur = next(c for c in ff.cards(pg) if c["id"] == jid)
+                    cur = next((c for c in ff.cards(pg) if c["id"] == jid), None)
+                    if not cur or oid not in cur["ids"]:
+                        continue
                     slot = sorted(cur["slots"])[cur["ids"].index(oid)]
-                    ff.click(pg, f'#juego-{jid} a.fantasy-slot[data-posicion="{slot}"]')
-                    pg.locator(".modal.show").wait_for(timeout=10000); pg.wait_for_timeout(800)
-                    print("::notice title=slotmodal::" + pg.evaluate("() => document.querySelector('.modal.show').innerText.replace(/\\s+/g,' ').slice(0,400)"))
-                    if pg.locator(".modal.show input[type=text]").count():
-                        pg.evaluate("(q) => __ff.search(q)", new["ff"])
-                        item = pg.locator(".modal.show .sel-item:visible").filter(has=pg.locator(".sel-nombre", has_text=new["ff"])).first
-                        item.click()
-                        pg.wait_for_timeout(2000)
-                    else:
-                        q = pg.locator(".modal.show").get_by_text(re.compile("Quitar|Eliminar|Cambiar", re.I)).first
-                        q.click(); pg.wait_for_timeout(1500)
-                        if pg.locator(".modal.show input[type=text]").count():
-                            pg.evaluate("(q) => __ff.search(q)", new["ff"])
-                            pg.locator(".modal.show .sel-item:visible").filter(has=pg.locator(".sel-nombre", has_text=new["ff"])).first.click()
-                            pg.wait_for_timeout(2000)
-                    ff.close_modal(pg)
-                    swaps.append(f"{names.get(oid, oid)} → {new['ff']}")
-                report.append("Canvis: " + ", ".join(swaps))
+                    try:
+                        ff.remove_slot(pg, jid, slot)
+                        gone.append(names.get(oid, oid))
+                    except Exception as e:
+                        print(f"::warning title=copa::no he pogut treure {oid}: {str(e)[:120]}")
+                report.append("Surten: " + (", ".join(gone) or "cap"))
+                pg.goto(f"{FF}/fantasy/activas", wait_until="domcontentloaded"); pg.wait_for_timeout(2500)
+                inject(pg, "ff")
                 card = next((c for c in ff.cards(pg) if c["id"] == jid), None)
                 have = set(card["ids"]) if card else set()
                 todo = [c for c in pick if c["ffid"] not in have]
