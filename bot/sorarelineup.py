@@ -1346,7 +1346,8 @@ def run(mode="dry", live=False):
                 n0 = n
                 # (1/12, el David: «el bot pot repetir jugadors, si és necessari») abans de baixar de franja, un jugador
                 # del ≥80% ja alineat pot repetir amb una altra carta seva (mai la mateixa carta)
-                tries = [(8000, True)] + [(f, rp_) for f in range(7000, (floor_min if (maxed or one) else 2000) - 1, -1000) for rp_ in (False, True)]
+                # a cada franja també els repetits: un repetit del 80–90% (Kim Min-Su, 1/12) passa davant d'un del 70%
+                tries = [(8000, True)] + [(f, True) for f in range(7000, (floor_min if (maxed or one) else 2000) - 1, -1000)]
                 for floor, rp_ in tries:
                     pool2 = [q for q in cards(lb, floor, rarities=rar_ok, skip={q["card"] for _, p_, _ in plan for q in p_})
                              if rp_ or q["player"] not in used[rarity]]
