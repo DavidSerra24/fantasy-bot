@@ -569,9 +569,14 @@ def run(dry=False, retira=(), force=()):
                 placed, skipped, limit, spent = [], [], None, 0
                 if early:
                     limit = max(0, projected)  # aquestes pujes es resolen abans del primer partit: sense deute
+                from collections import Counter
+                clubs = Counter(x.get("team") for x in keep + [mm for mm in market if mm["mine"]] if x.get("team"))
                 for m in cands:
                     if len(placed) >= free:
                         skipped.append(f"{m['short']} (plantilla plena)")
+                        continue
+                    if m.get("team") and clubs[m["team"]] >= 3:  # (1/12) el Mister no deixa tenir més de 3 jugadors d'un club
+                        skipped.append(f"{m['short']} (ja en tens 3 del {m['team']})")
                         continue
                     if limit is not None and spent + m["price"] > limit:
                         skipped.append(f"{m['short']} (sense diners)")
@@ -585,6 +590,7 @@ def run(dry=False, retira=(), force=()):
                         limit = mx if limit is None else min(limit, mx)
                     if ok:
                         placed.append(m); spent += m["price"]
+                        clubs[m.get("team")] += 1
                         done[f"{cid}:{m['pid']}"] = dt.date.today().isoformat()
                     else:
                         skipped.append(f"{m['short']} (error en pujar)")
