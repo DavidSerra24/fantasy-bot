@@ -6,7 +6,7 @@ import requests
 H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/129 Safari/537.36"}
 BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 LEAGUE = {"laliga": "esp.1", "laliga2": "esp.2", "premier-league": "eng.1", "serie-a": "ita.1",
-          "champions": "uefa.champions", "europa-league": "uefa.europa"}
+          "champions": "uefa.champions", "europa-league": "uefa.europa", "copa": "esp.copa_del_rey"}
 
 
 def events(comp, day):
