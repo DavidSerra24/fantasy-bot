@@ -294,6 +294,8 @@ def run(dry=False, final=False, only=None):
             from bot import copa
             copa.run(dry, jid=jid, teams=tms)
         except Exception as e:
+            import traceback
+            print("::warning title=copa traceback::" + traceback.format_exc().replace("\n", " | ")[-1500:])
             report.append(f"⚠️ Copa del Rey ({jid}): {type(e).__name__}: {str(e)[:200]}")
     for l in report:
         print("::notice title=FF especial::" + l)
