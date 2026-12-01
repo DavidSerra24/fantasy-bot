@@ -73,6 +73,21 @@ def run(dry=False, jid="1051", teams=None):
         cards0 = ff.cards(pg)
         me = next((c for c in cards0 if c["id"] == jid), None)
         look = jid
+        if me and not me["empty"]:  # (1/12) joc ple: es buida sencer i es torna a omplir (el selector només surt amb places lliures)
+            for _ in range(len(me["ids"]) + 2):
+                cur = next((c for c in ff.cards(pg) if c["id"] == jid), None)
+                if not cur or not cur["ids"]:
+                    break
+                try:
+                    ff.remove_slot(pg, jid, sorted(cur["slots"])[0] if cur.get("slots") else None)
+                except Exception as e:
+                    print(f"::warning title=copa::no he pogut buidar una casella: {str(e)[:120]}")
+                    break
+                pg.goto(f"{FF}/fantasy/activas", wait_until="domcontentloaded"); pg.wait_for_timeout(2000)
+                inject(pg, "ff")
+            cards0 = ff.cards(pg)
+            me = next((c for c in cards0 if c["id"] == jid), None)
+            report.append(f"Buidat per refer-lo: {len(me['ids']) if me else '?'} jugadors hi queden")
         if not me or not me["empty"]:  # joc ple (revisió): es busca amb el selector d'un altre joc de LaLiga amb places lliures
             look = next((c["id"] for c in cards0 if c["empty"] and re.search(r"Trío|revulsivo|antagonista", c["label"] + c["title"], re.I)), None)
             if not look:
