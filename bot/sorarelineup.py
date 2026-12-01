@@ -148,7 +148,7 @@ def order(pool):
     # gk_arena posa «tier» (0 = titular confirmat, 1 = 80–90%): primer els confirmats
     # a igualtat de lletra, els punts previstos de Sorare (el número d'on surt la lletra) i després la mitjana L15, com
     # al Set de futbol (decisió del David, 4/11)
-    return sorted(pool, key=lambda q: (q.get("tier", 0), q["gazza"] is not True and q["gazza"] >= 2, -q["imp"], -(q.get("proj") or 0), -(q.get("avg15") or q.get("avg") or 0), q["idx"]))
+    return sorted(pool, key=lambda q: (q.get("tier", 0), bool(q.get("dup")), q["gazza"] is not True and q["gazza"] >= 2, -q["imp"], -(q.get("proj") or 0), -(q.get("avg15") or q.get("avg") or 0), q["idx"]))
 
 
 # Norma de rivals (decisió del David, 4/11): "all" = cap jugador amb un del rival; si no surt cap alineació, "back" =
@@ -1349,7 +1349,7 @@ def run(mode="dry", live=False):
                 # a cada franja també els repetits: un repetit del 80–90% (Kim Min-Su, 1/12) passa davant d'un del 70%
                 tries = [(8000, True)] + [(f, True) for f in range(7000, (floor_min if (maxed or one) else 2000) - 1, -1000)]
                 for floor, rp_ in tries:
-                    pool2 = [q for q in cards(lb, floor, rarities=rar_ok, skip={q["card"] for _, p_, _ in plan for q in p_})
+                    pool2 = [dict(q, dup=q["player"] in used[rarity]) for q in cards(lb, floor, rarities=rar_ok, skip={q["card"] for _, p_, _ in plan for q in p_})
                              if rp_ or q["player"] not in used[rarity]]
                     if not (girona_rare_allstar if rarity == "rare" else gir_ok):
                         pool2 = [q for q in pool2 if not q["girona"]]
