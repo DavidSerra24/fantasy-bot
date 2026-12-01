@@ -95,7 +95,21 @@ def run(dry=False, jid="1051", teams=None):
             k = c["team"]
             if k not in best or (c["pct"], c["media"], -c["idx"]) > (best[k]["pct"], best[k]["media"], -best[k]["idx"]):
                 best[k] = c
-        pick = sorted(best.values(), key=lambda c: (-c["pct"], -c["media"]))[:(len(me["slots"]) if me and me.get("slots") else 16)]
+        nmax = len(me["slots"]) if me and me.get("slots") else 16
+        pick = sorted(best.values(), key=lambda c: (-c["pct"], -c["media"]))[:nmax]
+        # (1/12, el David: «falta posar un davanter, tria tu») si sobren places, els millors davanters que queden
+        # (titulars a l'onze probable, per % i mitjana), encara que el seu equip ja en tingui un
+        if len(pick) < nmax:
+            got_ids = {c["ffid"] for c in pick}
+            rest = sorted([c for c in cands if c["ffid"] not in got_ids], key=lambda c: (-c["pct"], -c["media"], c["idx"]))
+            seen = set()
+            for c in rest:
+                if len(pick) >= nmax:
+                    break
+                if c["ffid"] in seen:
+                    continue
+                seen.add(c["ffid"])
+                pick.append(c)
         names = ", ".join(f"{c['ff']} ({c['url'].rstrip('/').split('-')[-1]})" for c in pick)
         got = {c['url'] for c in pick}
         report.append("Sense davanter a l'onze probable: " + (", ".join(u.rstrip('/').split('-')[-1] for u in links if u not in got) or "cap"))
