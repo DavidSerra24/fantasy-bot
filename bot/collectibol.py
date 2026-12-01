@@ -34,11 +34,8 @@ NAMES = {norm(k): k for k in TEAMS}
 
 
 def day_matches(day):
-    try:
-        lgs = requests.get(f"https://www.fotmob.com/api/data/matches?date={day:%Y%m%d}", headers=H, timeout=20).json().get("leagues", [])
-    except Exception as e:
-        print(f"::warning title=collectibol::FotMob: {str(e)[:150]}")
-        return []
+    from bot.fotmob import day_leagues  # (1/12) LiveScore, amb el format de FotMob
+    lgs = day_leagues(day)
     return [(lg.get("ccode"), lg.get("name"), m) for lg in lgs for m in lg.get("matches", [])]
 
 
@@ -51,6 +48,10 @@ def ours(st, ccode, side):
     if YOUTH.search(name):
         return None
     club = NAMES.get(norm(name))
+    if not club:  # (1/12) LiveScore escriu alguns noms diferent («AS Monaco», «Atletico Madrid»…): tots els mots del club
+        from bot.fotmob import STOP
+        toks = set(norm(name).split()) - STOP
+        club = next((c for c in TEAMS if ccode == TEAMS[c] and (set(norm(c).split()) - STOP) and (set(norm(c).split()) - STOP) <= toks), None)
     if club and ccode == TEAMS[club]:
         ids[tid] = club
         return club

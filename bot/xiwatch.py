@@ -20,10 +20,8 @@ def next_match(team):
     now = dt.datetime.now(dt.timezone.utc)
     for k in range(3):
         d = now + dt.timedelta(days=k)
-        try:
-            lgs = requests.get(f"https://www.fotmob.com/api/data/matches?date={d:%Y%m%d}", headers=H, timeout=20).json().get("leagues", [])
-        except Exception:
-            continue
+        from bot.fotmob import day_leagues
+        lgs = day_leagues(d)
         for lg in lgs:
             for m in lg.get("matches", []):
                 st = m.get("status") or {}

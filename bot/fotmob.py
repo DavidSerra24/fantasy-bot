@@ -1,4 +1,7 @@
-"""FotMob: onze oficial d'un partit (sovint surt abans que a Sorare, quan el club el publica).
+"""Onzes oficials i calendari de partits. Abans de FotMob; des de l'1/12 FotMob respon 401 (cal una signatura) i
+les dades surten de LiveScore (API pública, sense navegador), convertides al mateix format que donava FotMob.
+
+FotMob: onze oficial d'un partit (sovint surt abans que a Sorare, quan el club el publica).
 
 FotMob dona també onzes previstos («predicted») i l'onze del partit anterior («lastStarting11»): només compta
 lineupType «standard» (onze oficial), amb 11 titulars per equip i com a molt 3 h abans del partit.
@@ -14,6 +17,85 @@ H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
 STOP = {"fc", "cf", "ac", "sc", "afc", "cd", "ud", "rc", "ss", "us", "calcio", "club", "de", "real", "sk", "fk", "kv", "spor",
         "kulubu", "d", "sv", "vfb", "vfl", "tsg", "1", "as", "ogc", "losc", "rcd", "sd", "ca", "sporting", "fussball", "football"}
 _days = {}
+LS = "https://prod-cdn-public-api.livescore.com/v1/api/app"
+CC = {"spain": "ESP", "england": "ENG", "italy": "ITA", "germany": "GER", "france": "FRA", "argentina": "ARG",
+      "paraguay": "PRY", "portugal": "POR", "netherlands": "NED", "brazil": "BRA", "usa": "USA", "scotland": "SCO",
+      "belgium": "BEL", "turkey": "TUR"}
+_lg = {}
+_EV = {}
+
+
+def _status(ev):
+    eps = (ev.get("Eps") or "").strip()
+    e = eps.lower()
+    canc = e.startswith(("postp", "canc", "aband", "susp", "awd")) or e in ("pp", "can")
+    fin = e in ("ft", "aet", "ap", "aw", "awarded", "fin")
+    st = {"utcTime": None, "started": bool(eps) and e not in ("ns", "") and not canc, "finished": fin, "cancelled": canc,
+          "reason": {"long": ("Postponed" if e.startswith("postp") else eps)}}
+    try:
+        st["utcTime"] = dt.datetime.strptime(str(ev.get("Esd")), "%Y%m%d%H%M%S").replace(tzinfo=dt.timezone.utc) \
+            .isoformat().replace("+00:00", "Z")
+    except Exception:
+        pass
+    if ev.get("Trp1") not in (None, "") and ev.get("Trp2") not in (None, ""):
+        st["reason"]["penalties"] = [int(ev["Trp1"]), int(ev["Trp2"])]
+    if ev.get("Tr1") not in (None, ""):
+        st["scoreStr"] = f"{ev.get('Tr1')} - {ev.get('Tr2')}"
+    return st
+
+
+def day_leagues(day):
+    """Lligues i partits d'un dia (UTC) de LiveScore, amb el format de FotMob (`leagues[].matches[]`)."""
+    k = day.strftime("%Y%m%d")
+    if k in _lg:
+        return _lg[k]
+    out = []
+    try:
+        js = requests.get(f"{LS}/date/soccer/{k}/0?MD=1", headers=H, timeout=20).json()
+    except Exception as e:
+        print(f"::warning title=LiveScore::{k}: {str(e)[:150]}")
+        js = {}
+    for stg in js.get("Stages", []):
+        ccd = (stg.get("Ccd") or "").lower()
+        lg = {"name": stg.get("Snm") or stg.get("CompN") or "", "ccode": CC.get(ccd, "INT" if not ccd or "champ" in ccd
+              or "europa" in ccd or "conference" in ccd or "international" in ccd or "world" in ccd else ccd[:3].upper()),
+              "matches": []}
+        for ev in stg.get("Events", []):
+            try:
+                t1, t2 = ev["T1"][0], ev["T2"][0]
+            except Exception:
+                continue
+
+            def side(t, sc):
+                try:
+                    sc = int(sc)
+                except Exception:
+                    sc = None
+                return {"name": t.get("Nm"), "longName": t.get("Nm"), "id": t.get("ID"), "score": sc}
+            m = {"id": ev.get("Eid"), "home": side(t1, ev.get("Tr1")), "away": side(t2, ev.get("Tr2")), "status": _status(ev)}
+            _EV[str(m["id"])] = m
+            lg["matches"].append(m)
+        out.append(lg)
+    _lg[k] = out
+    return out
+
+
+def lineup(mid):
+    """[{'name': equip, 'starters': [noms], 'subs': [noms]}, …] de LiveScore, o [] si encara no hi ha onze."""
+    try:
+        js = requests.get(f"{LS}/lineups/soccer/{mid}?MD=1", headers=H, timeout=20).json()
+    except Exception:
+        return []
+    m = _EV.get(str(mid)) or {}
+    out = []
+    for t in sorted(js.get("Lu") or [], key=lambda x: x.get("Tnb", 0)):
+        def nm(p):
+            return p.get("Snm") or f"{p.get('Fn') or ''} {p.get('Ln') or ''}".strip()
+        ps = t.get("Ps") or []
+        team = ((m.get("home") if t.get("Tnb") == 1 else m.get("away")) or {}).get("name") or ""
+        out.append({"name": team, "starters": [nm(p) for p in ps if p.get("Fp") or (p.get("Pos") or 9) < 5],
+                    "subs": [nm(p) for p in ps if not (p.get("Fp") or (p.get("Pos") or 9) < 5)]})
+    return out
 
 
 def norm(s):
@@ -39,11 +121,7 @@ def same_player(a, b):
 def matches(day):
     k = day.strftime("%Y%m%d")
     if k not in _days:
-        try:
-            _days[k] = [m for lg in requests.get(f"https://www.fotmob.com/api/data/matches?date={k}", headers=H, timeout=20).json().get("leagues", [])
-                        for m in lg.get("matches", [])]
-        except Exception:
-            _days[k] = []
+        _days[k] = [m for lg in day_leagues(day) for m in lg.get("matches", [])]
     return _days[k]
 
 
@@ -78,17 +156,13 @@ def starters(home, away, when):
     mid = find(home, away, when)
     if not mid:
         return None
-    try:
-        lu = requests.get(f"https://www.fotmob.com/api/data/matchDetails?matchId={mid}", headers=H, timeout=20).json()["content"].get("lineup") or {}
-    except Exception:
+    # LiveScore només publica l'onze oficial; com abans, com a molt 3 h abans del partit
+    if when - dt.datetime.now(dt.timezone.utc) > dt.timedelta(hours=3):
         return None
-    # «standard» = onze oficial; «predicted» i «lastStarting11» (l'onze del partit anterior) no compten
-    if (lu.get("lineupType") or "").lower() != "standard" or when - dt.datetime.now(dt.timezone.utc) > dt.timedelta(hours=3):
+    sides = lineup(mid)
+    if len(sides) != 2 or any(len(s["starters"]) < 11 for s in sides):
         return None
-    sides = [lu.get("homeTeam") or {}, lu.get("awayTeam") or {}]
-    if any(len(s.get("starters") or []) < 11 for s in sides):
-        return None
-    return [p["name"] for s in sides for p in s["starters"]]
+    return [n for s in sides for n in s["starters"]]
 
 
 def starters_by_team(home, away, when):
@@ -96,16 +170,12 @@ def starters_by_team(home, away, when):
     mid = find(home, away, when)
     if not mid:
         return None
-    try:
-        lu = requests.get(f"https://www.fotmob.com/api/data/matchDetails?matchId={mid}", headers=H, timeout=20).json()["content"].get("lineup") or {}
-    except Exception:
+    if when - dt.datetime.now(dt.timezone.utc) > dt.timedelta(hours=3):
         return None
-    if (lu.get("lineupType") or "").lower() != "standard" or when - dt.datetime.now(dt.timezone.utc) > dt.timedelta(hours=3):
+    sides = lineup(mid)
+    if len(sides) != 2 or any(len(s["starters"]) < 11 for s in sides):
         return None
-    sides = [lu.get("homeTeam") or {}, lu.get("awayTeam") or {}]
-    if any(len(s.get("starters") or []) < 11 for s in sides):
-        return None
-    return {s.get("name") or "": [p["name"] for p in s["starters"]] for s in sides}
+    return {s["name"]: s["starters"] for s in sides}
 
 
 TOP = re.compile(r"laliga|la liga|segunda|primera division|premier league|serie a|bundesliga|ligue 1|champions league|europa league", re.I)
@@ -125,10 +195,7 @@ def postponed(days=6, ccode="ESP", top=False, squads=False):
     pages = []
     for k in range(days + 1):
         d = now + dt.timedelta(days=k)
-        try:
-            pages.append(requests.get(f"https://www.fotmob.com/api/data/matches?date={d:%Y%m%d}", headers=H, timeout=20).json().get("leagues", []))
-        except Exception:
-            continue
+        pages.append(day_leagues(d))
 
     def leagues():
         for lgs in pages:
@@ -180,10 +247,7 @@ def started(days_back=2, ccode="ESP"):
     now = dt.datetime.now(dt.timezone.utc)
     for k in range(days_back + 1):
         d = now - dt.timedelta(days=k)
-        try:
-            lgs = requests.get(f"https://www.fotmob.com/api/data/matches?date={d:%Y%m%d}", headers=H, timeout=20).json().get("leagues", [])
-        except Exception:
-            continue
+        lgs = day_leagues(d)
         for lg in lgs:
             lname = (lg.get("name") or "").lower()
             if lg.get("ccode") != ccode or not re.search(r"laliga|la liga|segunda|primera division", lname) \
@@ -257,16 +321,17 @@ def _manual_save(man):
 
 def squad(team_id):
     """Noms dels jugadors de la plantilla d'un equip de FotMob."""
-    try:
-        d = requests.get(f"https://www.fotmob.com/api/data/teams?id={team_id}", headers=H, timeout=20).json()
-    except Exception:
-        return []
+    # (1/12) LiveScore no dona la plantilla per l'API pública: es fan servir els noms dels onzes dels últims partits
+    # de l'equip que el bot ha vist (no n'hi ha cap si no ha mirat aquells dies) → normalment [] i es fa servir
+    # state/ff_player_teams.json
     out = []
-    for grp in (d.get("squad") or {}).get("squad") or []:
-        for p in grp.get("members") or []:
-            if p.get("name"):
-                out.append(p["name"])
-    return out
+    for mid, m in list(_EV.items()):
+        if str(team_id) in (str(m["home"].get("id")), str(m["away"].get("id"))) and (m.get("status") or {}).get("started"):
+            sides = lineup(mid)
+            i = 0 if str(team_id) == str(m["home"].get("id")) else 1
+            if len(sides) == 2:
+                out += sides[i]["starters"] + sides[i]["subs"]
+    return sorted(set(out))
 
 
 
