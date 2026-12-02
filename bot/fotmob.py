@@ -83,6 +83,11 @@ def day_leagues(day):
 def lineup(mid):
     """[{'name': equip, 'starters': [noms], 'subs': [noms]}, …] de LiveScore, o [] si encara no hi ha onze."""
     try:
+        # (2/12) LiveScore també publica l'onze **previst** (LuC 0): només compta l'oficial (marcador `LuC` = 1). Error
+        # del 2/12: Pedro Neto i Elvedi (partits de les 20:30) sortien «titulars» a les 18:40 amb l'onze previst
+        sb = requests.get(f"{LS}/scoreboard/soccer/{mid}?MD=1", headers=H, timeout=20).json()
+        if str(sb.get("LuC")) != "1":
+            return []
         js = requests.get(f"{LS}/lineups/soccer/{mid}?MD=1", headers=H, timeout=20).json()
     except Exception:
         return []
@@ -156,7 +161,7 @@ def starters(home, away, when):
     mid = find(home, away, when)
     if not mid:
         return None
-    # LiveScore només publica l'onze oficial; com abans, com a molt 3 h abans del partit
+    # només l'onze oficial (LuC = 1, vegeu lineup); com abans, com a molt 3 h abans del partit
     if when - dt.datetime.now(dt.timezone.utc) > dt.timedelta(hours=3):
         return None
     sides = lineup(mid)
