@@ -230,6 +230,36 @@ def fill(cands, slots, taken, dups=None, used=None):
     return None
 
 
+def fill_tiers(cands, slots, taken, dups=None, used=None):
+    """(2/12, des del 8/12) com `fill`, però si amb els del 80–90% (o titulars) no surt l'alineació, es torna a provar
+    afegint els del 70%, després 60%, 50% i 40% (el David: «si s'acaben els 80-90% continuar amb els 70% etc.»); per a
+    cada franja, primer sense rivals. Un jugador que ja se sap que no és a l'onze oficial no entra mai. Repetir un
+    jugador amb una altra carta només al final, si no hi ha cap altra opció."""
+    snap = set(taken)
+    for thr in (80, 70, 60, 50, 40):
+        cs = cands if thr == 80 else [dict(q, ok=q["ok"] or (not q["confirmed"] and (q.get("pct") or 0) >= thr)) for q in cands]
+        for lvl in ("all", "back", "none"):
+            taken.clear(); taken |= snap
+            res = _fill(cs, slots, taken, lvl)
+            if res is not None:
+                return res
+    taken.clear(); taken |= snap
+    return fill(cands, slots, taken, dups, used)
+
+
+def pct_tiers(step_id):
+    """% de titular de les franges baixes (filtre del banc): {jugador: 70|60|50|40}."""
+    out = {}
+    for lo in (7000, 6000, 5000, 4000):
+        try:
+            for n in bench(step_id, {"starterOddsBasisPointsRange": {"min": lo}, "includeUsed": True}):
+                out.setdefault(n["anyPlayer"]["slug"], lo // 100)
+        except Exception as e:
+            print(f"::warning title=set futbol franges::{str(e)[:150]}")
+            break
+    return out
+
+
 def _search(cands, slots, taken, lvl, limit=200000, extra=()):
     """(23/11) Cerca amb marxa enrere: el mateix ordre que el David (cada jugador entra si pot, per ordre de la llista),
     però si per haver posat un jugador ja no es pot completar l'alineació sense rivals, es prova sense ell. La primera
@@ -392,9 +422,20 @@ def run(dry=False, focus=None):
         cands = candidates(st["id"], now, used_cards, locked_players, squad=mode == "SQUAD")
         # partits del mateix dia (decisió del David, 8/11): només els del primer dia amb partits (hora de Madrid); les
         # alineacions que no es puguin completar aquell dia es fan l'endemà
+        newm = False
         if cands:
             day0 = min(q["date"] for q in cands).astimezone(MAD).date()
             cands = [q for q in cands if q["date"].astimezone(MAD).date() == day0]
+            # (2/12) des del 8/12 el personal es fa com el tauler d'equip: per impacte, punts previstos i mitjana, sense
+            # «playing soon»; i a tots dos taulers, si s'acaben els del 80–90%, els del 70%, 60%… (fill_tiers)
+            from bot.setmode import like_squad
+            newm = like_squad(min(q["date"] for q in cands))
+            if newm:
+                cands.sort(key=lambda q: (GRADE.get(q["grade"], 6), -q["proj"], -q["avg"]))
+                low = pct_tiers(st["id"])
+                for q in cands:
+                    if not q.get("pct"):
+                        q["pct"] = low.get(q["slug"])
         allc = cands
         first = lambda l: min((D(a["game"]["date"]) for a in l["taskAppearances"] if a and a.get("game")), default=None)
         if focus:  # només les alineacions que comencen a aquesta hora; els jugadors de les altres es queden on són
@@ -414,7 +455,7 @@ def run(dry=False, focus=None):
         # cartes es queden a la mateixa alineació de Sorare; si no, es mourien cartes d'una a l'altra i xocarien)
         picks = []
         for _ in range(len(open_) + n_new):
-            p_ = fill(cands, slots, taken, dups, used_now | {q["card"] for q in cands if q["slug"] in taken})
+            p_ = (fill_tiers if newm else fill)(cands, slots, taken, dups, used_now | {q["card"] for q in cands if q["slug"] in taken})
             if not p_:
                 break
             picks.append(p_)
@@ -452,7 +493,7 @@ def run(dry=False, focus=None):
             if l is None:
                 k_new += 1
             name = f"alineació {open_.index(l) + 1}" if l is not None else f"alineació nova {k_new}"
-            txt = ", ".join(f"{'🔸' if q.get('extra') else ''}{'⚔️' if q.get('rival') else ''}{q['name']} ({q['grade']}, {q['proj']:.0f}, {q['date']:%d/%m %H:%M}Z{', titular' if q['confirmed'] and q['ok'] else ''})"
+            txt = ", ".join(f"{'🔸' if q.get('extra') else ''}{'⚔️' if q.get('rival') else ''}{q['name']} ({q['grade']}, {q['proj']:.0f}, {q['date']:%d/%m %H:%M}Z{', titular' if q['confirmed'] and q['ok'] else ''}{f", {q['pct']}%" if (q.get('pct') or 99) < 80 and not q['confirmed'] else ''})"
                             for _, q in sorted(pick.items()))
             if l:
                 old = {a["anyCard"]["slug"] for a in l["taskAppearances"] if a}

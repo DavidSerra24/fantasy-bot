@@ -136,17 +136,15 @@ def bench(step_id, used=False):
 
 def inj_proj(c, g, now):
     """Punts previstos a la revisió (29/11, el David: «si un jugador lesionat té punts projectats…»): un jugador amb
-    lesió marcada (GTD) compta amb la previsió de RotoWire si el seu partit comença d'aquí a menys de 15 min (ja s'ha
-    decidit si juga: si no, la previsió és 0); si juga més tard, compta 0, perquè l'alineació es bloqueja abans de
-    saber-ho."""
+    lesió marcada (GTD o baixa) compta amb la previsió de RotoWire només si surt al quintet confirmat de RotoWire; si no,
+    compta 0 i es canvia (2/12)."""
     pr = g.get("projectedScore") or 0
     if not c.get("inj"):
         return pr
-    try:
-        d = dt.datetime.fromisoformat(g["anyGame"]["date"].replace("Z", "+00:00"))
-    except Exception:
-        return 0
-    return pr if d - now < dt.timedelta(minutes=15) else 0
+    # (2/12, el David: «evitar posar jugadors GTD o que són baixa, a no ser que les alineacions oficials els posin com a
+    # titular») només si és al quintet confirmat de RotoWire
+    from bot.rotowire import ok_injured
+    return pr if ok_injured(c.get("name")) else 0
 
 
 def no_rivals(players):
@@ -261,6 +259,10 @@ def run(dry=False, sports=("NBA",), scan=False):
                 # a 0 quan queden descartats; a les revisions, si encara no se sap res, es canvien (vegeu inj_proj)
                 if p["slug"] in used:
                     continue
+                if p.get("activeInjuries"):  # (2/12) GTD o baixa: només si és al quintet confirmat de RotoWire
+                    from bot.rotowire import ok_injured
+                    if not ok_injured(p["displayName"]):
+                        continue
                 games = [g for g in n.get("eligiblePlayerGameScores") or [] if g and g.get("anyGame")
                          and dt.datetime.fromisoformat(g["anyGame"]["date"].replace("Z", "+00:00")) > now + dt.timedelta(minutes=5)]
                 for g in games:  # també els de previsió 0: només omplen les alineacions que sobren (decisió del David, 30/10)
@@ -293,7 +295,8 @@ def run(dry=False, sports=("NBA",), scan=False):
             made = 0
             for k in range(room):
                 r = None
-                if mode == "CAREER":
+                from bot.setmode import like_squad
+                if mode == "CAREER" and not (cands and like_squad(start)):  # (2/12) des del 8/12, com el tauler d'equip
                     # personal: primer els que juguen abans, com al futbol (decisió del David, 15/11): l'alineació que acaba
                     # més aviat (hora del seu últim partit) i, dins d'aquesta hora, la de més punts previstos
                     # sense rivals a qualsevol hora abans que amb rivals (28/11: a les 23:00 només hi havia Orlando–
@@ -306,7 +309,8 @@ def run(dry=False, sports=("NBA",), scan=False):
                                 break
                         if r:
                             break
-                r = r or best(pool, slots, cap)
+                # com el tauler d'equip: els que juguen (previsió > 0) per punts previstos, sense mirar l'hora
+                r = r or best([c for c in pool if c["proj"] > 0], slots, cap) or best(pool, slots, cap)
                 if not r:
                     lines.append("   no queden jugadors per a una altra alineació")
                     break
@@ -573,6 +577,10 @@ def review(sports=("NBA",), dry=False):
             for c in info.values():
                 if c["player"] in locked_players or (mode != "SQUAD" and c["card"] not in free_cards and c["card"] not in mine):
                     continue
+                if c.get("inj"):  # (2/12) GTD o baixa: només si és al quintet confirmat de RotoWire
+                    from bot.rotowire import ok_injured
+                    if not ok_injured(c["name"]):
+                        continue
                 for g in c["games"]:
                     d = D(g["anyGame"]["date"])
                     if now + dt.timedelta(seconds=40) < d < start + dt.timedelta(hours=12):
@@ -583,6 +591,8 @@ def review(sports=("NBA",), dry=False):
             pool = list(pool.values())
             lines, plan, derival = [], [], set()
             rebuilt = False
+            from bot.setmode import like_squad
+            sq_like = mode == "CAREER" and like_squad(start)  # (2/12) des del 8/12, el personal com el tauler d'equip
             if mode == "CAREER":
                 # (29/11, el David: «s'ha de fer com al futbol») les alineacions que encara no han començat es refan de
                 # zero a cada revisió, igual que en fer-les: primer la que acaba més aviat, per punts previstos, sense
@@ -593,7 +603,7 @@ def review(sports=("NBA",), dry=False):
                 picks = []
                 for _ in open_l:
                     live_p = [c for c in left if c["proj"] > 0]
-                    times = sorted({c["game"]["date"] for c in live_p})
+                    times = [] if sq_like else sorted({c["game"]["date"] for c in live_p})
                     r = None
                     for strict in (True, False):
                         for T in times:
@@ -602,7 +612,7 @@ def review(sports=("NBA",), dry=False):
                                 break
                         if r:
                             break
-                    r = r or best(left, slots, cap)
+                    r = r or best(live_p, slots, cap) or best(left, slots, cap)
                     if not r:
                         break
                     picks.append(r)
@@ -634,7 +644,7 @@ def review(sports=("NBA",), dry=False):
                     continue
                 fx = fixed_all[l["id"]]
                 pool_l = pool
-                if mode == "CAREER":  # personal: el canvi no pot fer que l'alineació acabi més tard (15/11, «playing soon»)
+                if mode == "CAREER" and not sq_like:  # personal: el canvi no pot fer que l'alineació acabi més tard (15/11, «playing soon»)
                     last = max((a["game"]["date"] for a in l["taskAppearances"] if a and a.get("game")), default=None)
                     if last:
                         pool_l = [c for c in pool if c["game"]["date"] <= last]
@@ -648,7 +658,7 @@ def review(sports=("NBA",), dry=False):
                     # (29/11) només jugadors que juguen (previsió > 0): el 28/11 va treure Bane, Suggs i Ayton per
                     # Vučević, Castleton i Richardson (previsió 0) en lloc de passar al partit següent
                     live_p = [c for c in pool if c["proj"] > 0]
-                    for T in ([None] if mode != "CAREER" else sorted({c["game"]["date"] for c in live_p})):
+                    for T in ([None] if mode != "CAREER" or sq_like else sorted({c["game"]["date"] for c in live_p})):
                         r = _best_fill(live_p if T is None else [c for c in live_p if c["game"]["date"] <= T], slots, cap, fx, True)
                         if r:
                             break
