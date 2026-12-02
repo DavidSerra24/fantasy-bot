@@ -1,19 +1,17 @@
-"""Diagnosi (1/12): proves de bot.fotmob amb LiveScore (onzes de la Copa, aplaçats, començats, Collectibol)."""
-import datetime as dt
-from bot import fotmob as fm
-now = dt.datetime.now(dt.timezone.utc)
-NAMES = ["Ponce", "Etta Eyong", "Parrott", "Alemão", "Iñaki Williams", "Adama Traoré", "Pépé", "Peque",
-         "Mayoral", "Hugo Duro", "Raúl García", "Miguel", "Arana", "Iglesias", "Chupete", "Musuayi"]
-for lg in fm.day_leagues(now):
-    if "copa del rey" in lg["name"].lower():
-        for m in lg["matches"]:
-            w = dt.datetime.fromisoformat(m["status"]["utcTime"].replace("Z", "+00:00"))
-            st = fm.starters_by_team(m["home"]["name"], m["away"]["name"], w)
-            print("MATCH", m["status"]["utcTime"], m["home"]["name"], "-", m["away"]["name"], m["status"].get("scoreStr"), "onze" if st else "-", flush=True)
-            for t, ns in (st or {}).items():
-                print("   ", t, [n for n in NAMES if any(fm.same_player(n, x) for x in ns)], flush=True)
-print("APLAÇATS", fm.postponed(days=6, top=True))
-print("COMENÇATS", sorted(fm.started()))
-from bot import collectibol
-g = collectibol.scan()
-print("COLLECTIBOL", {k: (v["home"], v["away"], v["kick"]) for k, v in g.items()})
+"""Diagnosi (2/12): fonts d'onzes oficials de l'NBA (RotoWire, ESPN)."""
+import re, requests
+H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36"}
+r = requests.get("https://www.rotowire.com/basketball/nba-lineups.php", headers=H, timeout=30)
+print("RW", r.status_code, len(r.text))
+t = r.text
+for m in re.finditer(r'lineup__status[^>]*>([^<]+)<', t):
+    print("RW status", m.group(1).strip())
+i = t.find("lineup__list")
+print("RW snippet", re.sub(r"\s+", " ", t[i:i + 3000]))
+s = requests.get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard", headers=H, timeout=20).json()
+ev = s["events"][0]
+print("ESPN", ev["id"], ev["name"], ev["date"])
+d = requests.get(f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event={ev['id']}", headers=H, timeout=20).json()
+print("ESPN keys", list(d.keys()))
+print("ESPN boxscore", str(d.get("boxscore"))[:600])
+print("ESPN injuries", str(d.get("injuries"))[:600])
