@@ -186,7 +186,7 @@ def candidates(step_id, now, used_cards, locked_players, squad=False):
         q["confirmed"] = bool(xi)
         q["ok"] = (starts(xi, q["slug"], q["name"]) if xi else q["hi"])
     # personal: els que juguen abans, després impacte, punts previstos i mitjana; equip: sense «playing soon» (el David, 2/11)
-    out.sort(key=lambda q: (() if squad else (q["date"],)) + (GRADE.get(q["grade"], 6), -q["proj"], -q["avg"]))
+    out.sort(key=lambda q: (() if squad else (q["date"],)) + (GRADE.get(q["grade"], 6), -q["proj"] * q.get("bonus", 1), -q["avg"]))
     if not squad:  # (29/11) diagnosi: candidats bons per ordre
         print("::notice title=set futbol candidats::" + ", ".join(
             f"{q['name']} ({q['pos'][0][:3] if q['pos'] else '?'}, {q['date']:%d %H:%M}Z, {q['grade']}{', ✓' if q['confirmed'] and q['ok'] else ''}{', lliure' if q['card'] in free else ''})"
@@ -433,7 +433,7 @@ def run(dry=False, focus=None):
             from bot.setmode import like_squad
             newm = like_squad(min(q["date"] for q in cands))
             if newm:
-                cands.sort(key=lambda q: (GRADE.get(q["grade"], 6), -q["proj"], -q["avg"]))
+                cands.sort(key=lambda q: (GRADE.get(q["grade"], 6), -q["proj"] * q.get("bonus", 1), -q["avg"]))
                 low = pct_tiers(st["id"])
                 for q in cands:
                     if not q.get("pct"):
@@ -503,7 +503,7 @@ def run(dry=False, focus=None):
                     lines.append(f"   ✅ {name} sense canvis: {txt}")
                     continue
             # capità (obligatori, «CaptainScarcity»): el d'impacte més alt; a igualtat, més punts previstos; després, més mitjana (el David, 2/11)
-            order = sorted(pick.items(), key=lambda iq: (GRADE.get(iq[1]["grade"], 6), -iq[1]["proj"], -iq[1]["avg"], iq[0]))
+            order = sorted(pick.items(), key=lambda iq: (GRADE.get(iq[1]["grade"], 6), -iq[1]["proj"] * iq[1].get("bonus", 1), -iq[1]["avg"], iq[0]))
             cap_i = order[0][0]
             apps = [{"index": i, "cardSlug": q["card"], "gameId": q["game"]["id"].split(":")[-1], "captain": i == cap_i} for i, q in sorted(pick.items())]
             txt = txt.replace(pick[cap_i]["name"] + " (", pick[cap_i]["name"] + " © (", 1)
@@ -558,7 +558,7 @@ def run(dry=False, focus=None):
             try:
                 from bot.tgimg import card, player
                 nm = (f"Alineació {open_.index(l) + 1}" if l is not None else "Alineació nova") if mode == "CAREER" else "Tauler d'equip"
-                order_ = sorted(pick.items(), key=lambda iq: (GRADE.get(iq[1]["grade"], 6), -iq[1]["proj"], -iq[1]["avg"], iq[0]))
+                order_ = sorted(pick.items(), key=lambda iq: (GRADE.get(iq[1]["grade"], 6), -iq[1]["proj"] * iq[1].get("bonus", 1), -iq[1]["avg"], iq[0]))
                 ps = []
                 for i, q in sorted(pick.items()):
                     pp = slots[i]["positions"]
