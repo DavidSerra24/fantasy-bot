@@ -42,7 +42,7 @@ def gql_step(v):
 
 BENCH = """query($st: String!, $after: String, $f: BenchFilterInput!) { currentUser { step(id: $st) { myFilteredBench(filters: $f, first: 100, after: $after) {
   pageInfo { hasNextPage endCursor }
-  nodes { ... on ComposeTeamBenchCard { position positions anyCard { slug xp pictureUrl }
+  nodes { ... on ComposeTeamBenchCard { position positions bonus anyCard { slug xp pictureUrl }
     anyPlayer { displayName slug ... on Player { activeClub { slug } avg: averageScore(type: LAST_FIFTEEN_SO5_AVERAGE_SCORE) } }
     eligiblePlayerGameScores(stepId: $st) { anyGame { id date ... on Game { homeTeam { slug name } awayTeam { slug name } } }
       projectedScore ... on PlayerGameScore { projection { grade } } } } } } } } }"""
@@ -172,10 +172,12 @@ def candidates(step_id, now, used_cards, locked_players, squad=False):
              "grade": ((g.get("projection") or {}).get("grade") or "?"), "proj": g.get("projectedScore") or 0, "avg": p.get("avg") or 0, "hi": p["slug"] in hi,
              "pct": 90 if p["slug"] in hi9 else 80 if p["slug"] in hi else None}
         q["locked"] = p["slug"] in locked_players
+        # (3/12, el David) % de la carta (multiplicador 1,00–1,20): primer la còpia amb més %, després la de més XP
+        q["bonus"] = n.get("bonus") or 1
         cur = best.get(p["slug"])
-        allc = (cur or {}).get("cards", []) + [(c["slug"], q["xp"], q["pic"])]
-        allc.sort(key=lambda t: -t[1])  # de més a menys XP: primer la de més XP, després la següent (el David, 12/11)
-        if not cur or q["xp"] > cur["xp"]:
+        allc = (cur or {}).get("cards", []) + [(c["slug"], q["xp"], q["pic"], q["bonus"])]
+        allc.sort(key=lambda t: (-t[3], -t[1]))  # més %, després més XP (abans només XP; el David, 12/11 i 3/12)
+        if not cur or (q["bonus"], q["xp"]) > (cur["bonus"], cur["xp"]):
             best[p["slug"]] = q
         best[p["slug"]]["cards"] = allc
     out = list(best.values())

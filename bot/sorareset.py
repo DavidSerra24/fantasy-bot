@@ -138,7 +138,8 @@ def inj_proj(c, g, now):
     """Punts previstos a la revisió (29/11, el David: «si un jugador lesionat té punts projectats…»): un jugador amb
     lesió marcada (GTD o baixa) compta amb la previsió de RotoWire només si surt al quintet confirmat de RotoWire; si no,
     compta 0 i es canvia (2/12)."""
-    pr = g.get("projectedScore") or 0
+    # (3/12, el David) punts previstos amb el % de la carta (multiplicador 1,00–1,20), que és el que compta per a l'objectiu
+    pr = (g.get("projectedScore") or 0) * (c.get("bonus") or 1)
     if not c.get("inj"):
         return pr
     # (2/12, el David: «evitar posar jugadors GTD o que són baixa, a no ser que les alineacions oficials els posin com a
@@ -270,7 +271,7 @@ def run(dry=False, sports=("NBA",), scan=False):
                         cands.append({"card": n["anyCard"]["slug"], "xp": n["anyCard"].get("xp") or 0, "bonus": n.get("bonus") or 0, "player": p["slug"], "name": p["displayName"],
                                       "team": (p.get("activeClub") or {}).get("slug"),
                                       "stars": p.get("gameplayTierStars") or 0, "positions": n.get("positions") or [n.get("position")],
-                                      "proj": g.get("projectedScore") or 0, "game": g["anyGame"]})
+                                      "proj": (g.get("projectedScore") or 0) * (n.get("bonus") or 1), "game": g["anyGame"]})  # (3/12) amb el % de la carta
             # només els partits del mateix dia (decisió del David, 30/10): la jornada del primer partit (12 h des de l'inici)
             if cands:
                 start = min(dt.datetime.fromisoformat(c["game"]["date"].replace("Z", "+00:00")) for c in cands)
