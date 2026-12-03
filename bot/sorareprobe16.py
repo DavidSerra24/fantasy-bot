@@ -1,19 +1,19 @@
+"""Prova (3/12): bonificació (%) de les cartes al banc del Set (futbol i NBA)."""
+from collections import Counter
 from bot.sorare import gql, token
-base = """query { anyPlayer(slug: "shai-gilgeous-alexander") { displayName ... on NBAPlayer { activeInjuries { status kind } activeClub { slug upcomingGames(first: 1) { id date %s } } } } }"""
-for f in ["", "... on NBAGame { id }", "... on NBAGame { homeTeam { slug } }", "... on NBAGame { lineups { id } }",
-          "... on NBAGame { homeStartingLineup { slug } }", "... on NBAGame { startingLineup { slug } }",
-          "... on NBAGame { homeFormation { startingLineup { slug } } }", "... on NBAGame { lineupsConfirmed }",
-          "... on NBAGame { playerGameStats { isStarter } }", "... on NBAGame { anyPlayerGameStats { ... on PlayerGameStatsBasketball { isStarter } } }",
-          "... on NBAGame { playerGameScores { anyPlayerGameStats { ... on PlayerGameStatsBasketball { gameStarted } } } }"]:
-    try:
-        print("PROBE", f, "=>", str(gql(base % f, token=token()))[:500])
-    except Exception as e:
-        print("PROBE ERR", f, "=>", str(e)[:300])
-for q in ["""query { anyPlayer(slug: "shai-gilgeous-alexander") { ... on NBAPlayer { anyFutureGameStats(first: 1) { ... on PlayerGameStatsBasketball { isStarter } } } } }""",
-          """query { anyPlayer(slug: "shai-gilgeous-alexander") { ... on NBAPlayer { anyFutureGameStats(first: 1) { ... on PlayerGameStatsBasketball { starter } } } } }""",
-          """query { anyPlayer(slug: "shai-gilgeous-alexander") { ... on NBAPlayer { anyFutureGameStats(first: 1) { ... on PlayerGameStatsBasketball { gameStarted projectedPoints } } } } }""",
-          """query { anyPlayer(slug: "shai-gilgeous-alexander") { ... on NBAPlayer { activeInjuries { status kind expectedEndDate } } } }"""]:
-    try:
-        print("PROBE", q[60:140], "=>", str(gql(q, token=token()))[:500])
-    except Exception as e:
-        print("PROBE ERR", q[60:140], "=>", str(e)[:300])
+from bot.sorareset import gql_step
+Q = """query($st: String!, $after: String) { currentUser { step(id: $st) { myFilteredBench(filters: {}, first: 100, after: $after) {
+  pageInfo { hasNextPage endCursor } nodes { ... on ComposeTeamBenchCard { bonus anyCard { slug xp } anyPlayer { displayName } } } } } } }"""
+for sp in ("FOOTBALL", "NBA"):
+    st = gql_step({"sp": sp, "m": "CAREER"})["currentUser"]["setBoard"]["myCurrentStep"]
+    out, after = [], None
+    for _ in range(40):
+        d = gql(Q, {"st": st["id"], "after": after}, token=token())["currentUser"]["step"]["myFilteredBench"]
+        out += [n for n in d["nodes"] if n]
+        if not d["pageInfo"]["hasNextPage"]:
+            break
+        after = d["pageInfo"]["endCursor"]
+    c = Counter(round(n.get("bonus") or 0, 3) for n in out)
+    print("PROBE", sp, len(out), sorted(c.items()))
+    top = sorted(out, key=lambda n: -(n.get("bonus") or 0))[:8]
+    print("PROBE top", sp, [(n["anyPlayer"]["displayName"], n.get("bonus"), n["anyCard"]["xp"]) for n in top])
