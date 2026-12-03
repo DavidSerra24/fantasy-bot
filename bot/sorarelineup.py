@@ -105,6 +105,14 @@ def cards(lb, floor=8000, rarities=None, skip=()):
                 ok.add(n["anyCard"]["slug"]); tier[n["anyCard"]["slug"]] = 0
     LOG.append(f"{lb['displayName']}: {len(allc)} cartes, {len(ok)} amb ≥80%")
     seen, copies, gazza = {}, {}, []
+    # (3/12, el David: «si d'un jugador del Girona tinc 3 cartes o més, poden entrar; només en necessito 2 per a les
+    # Arenes») còpies de cada jugador del Girona en les rareses d'aquesta competició (també les ja alineades o <80%)
+    gcopies = {}
+    for n in allc:
+        c, p = n["anyCard"], n["anyPlayer"]
+        if "girona" in ((p.get("activeClub") or {}).get("name") or "").lower() and "gazzaniga" not in p["slug"] and \
+                (c["rarityTyped"].lower() in rarities if rarities else c["rarityTyped"].lower() == (lb["mainRarityType"] or "").lower()):
+            gcopies[p["slug"]] = gcopies.get(p["slug"], 0) + 1
     for i, n in enumerate(allc):
         c, p = n["anyCard"], n["anyPlayer"]
         if (c["rarityTyped"].lower() not in rarities if rarities else c["rarityTyped"].lower() != (lb["mainRarityType"] or "").lower()) or c["slug"] not in ok \
@@ -130,6 +138,8 @@ def cards(lb, floor=8000, rarities=None, skip=()):
             seen[q["player"]] = q
     for q in seen.values():
         q["copies"] = copies[q["player"]]
+        # Girona amb ≥3 cartes: en sobra alguna després de reservar-ne 2 per a les Arenes → pot entrar (un cop)
+        q["gspare"] = bool(q["girona"] and not q["gazza"] and GAZZA_KEEP and gcopies.get(q["player"], 0) >= 3)
     if gazza and (lb["mainRarityType"] or "").lower() == "limited":
         # Gazzaniga Limited: es reserven 2 per a l'Arena del David; la resta es poden fer servir (encara que sigui
         # repetir jugador), cada còpia en una alineació diferent i sempre les últimes (la segona després de la primera)
@@ -1309,7 +1319,7 @@ def run(mode="dry", live=False):
             finally:
                 GAZZA_KEEP = keep_
             if allstar and not gir_ok and not (rarity == "rare" and girona_rare_allstar):  # Girona fora (els Gazzaniga Limited que sobren sí)
-                pool = [q for q in pool if not q["girona"] or (rarity == "limited" and q["gazza"])]
+                pool = [q for q in pool if not q["girona"] or (rarity == "limited" and q["gazza"]) or q.get("gspare")]  # (3/12) ≥3 cartes
             if rarity == "rare" and not allstar:  # el Rare de Gazzaniga es reserva si no va a All Star Rare
                 pool = [q for q in pool if not q["gazza"]]
             if name == "U23" and not any(q["pos"] == "Goalkeeper" for q in pool):
@@ -1352,7 +1362,7 @@ def run(mode="dry", live=False):
                     pool2 = [dict(q, dup=q["player"] in used[rarity]) for q in cards(lb, floor, rarities=rar_ok, skip={q["card"] for _, p_, _ in plan for q in p_})
                              if rp_ or q["player"] not in used[rarity]]
                     if not (girona_rare_allstar if rarity == "rare" else gir_ok):
-                        pool2 = [q for q in pool2 if not q["girona"]]
+                        pool2 = [q for q in pool2 if not q["girona"] or q.get("gspare")]  # (3/12) Girona amb ≥3 cartes
                     pick = build(pool2, CLASSIC)
                     if pick:
                         dup_ = {q["player"] for q in pick} & used[rarity]
