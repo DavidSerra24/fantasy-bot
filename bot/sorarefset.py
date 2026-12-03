@@ -238,8 +238,13 @@ def fill_tiers(cands, slots, taken, dups=None, used=None):
     cada franja, primer sense rivals. Un jugador que ja se sap que no és a l'onze oficial no entra mai. Repetir un
     jugador amb una altra carta només al final, si no hi ha cap altra opció."""
     snap = set(taken)
+    base_ok = {q["slug"] for q in cands if q["ok"]}
     for thr in (80, 70, 60, 50, 40):
-        cs = cands if thr == 80 else [dict(q, ok=q["ok"] or (not q["confirmed"] and (q.get("pct") or 0) >= thr)) for q in cands]
+        # (3/12, error: alineació 2 amb Kim, Denis Suárez i Luis Díaz del 70% quan n'hi havia del 80–90%) els de franja
+        # baixa només omplen el que falta: a la llista van després de tots els del 80–90% o titulars (de més a menys %)
+        cs = cands if thr == 80 else sorted(
+            [dict(q, ok=q["ok"] or (not q["confirmed"] and (q.get("pct") or 0) >= thr)) for q in cands],
+            key=lambda q: 0 if q["slug"] in base_ok else 100 - (q.get("pct") or 0))
         for lvl in ("all", "back", "none"):
             taken.clear(); taken |= snap
             res = _fill(cs, slots, taken, lvl)
