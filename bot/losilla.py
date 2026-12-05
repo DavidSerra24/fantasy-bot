@@ -2,10 +2,11 @@
 
 Cada partit té 5 columnes (BASE, PROB., POS., DIFÍCIL, BOMBA) per a cada filtre (Quinielista, Probables, LAE, Técnicos):
 - Columna 1: el filtre amb més X a la columna PROB. (un doble com «X2» compta com a X); aquells partits → X.
-  La resta, la BASE de Técnicos. Empat de filtres: Probables → LAE → Quinielista → Técnicos.
+  La resta, la BASE de Técnicos. Empat de filtres (5/12): X a tots els partits amb X a PROB. en algun dels filtres empatats.
 - Columna 2: Técnicos sencer: on hi ha signe a PROB., aquell signe (si és doble, la X primer); si no, la BASE.
 - Ple al 15: BASE de Técnicos (gols del local i del visitant), com el David.
-- Elige 8 (sobre la columna 1): els 8 partits amb el signe més probable segons Probables (quotes); el David ho feia a l'atzar.
+- Elige 8 (sobre la columna 1): els 8 partits amb el signe més probable segons els % del filtre de la columna 1 (amb empat,
+  la mitjana dels filtres empatats; 5/12); el David ho feia a l'atzar.
 El bot només ho envia per Telegram 2 h abans que tanqui (= 15 min abans del primer partit): no juga ni paga res.
 Dades: la taula de la web (Playwright). Hores dels partits: static.eduardolosilla.es/cache/analisis<temp>_<jornada>.json.
 Ús: python -m bot.losilla [--send]
@@ -92,24 +93,28 @@ def pick(sign):
 
 def build(T):
     xs = {f: [i for i, r in enumerate(T[f][:14]) if "X" in r[1]] for f in FILTERS}
-    best = max(TIE, key=lambda f: (len(xs[f]), -TIE.index(f)))
+    top = max(len(v) for v in xs.values())
+    # (5/12, el David) si hi ha empat de filtres amb més X, X a tots els partits que tenen X a PROB. en algun d'ells
+    tied = [f for f in TIE if len(xs[f]) == top]
+    best = tied[0]
+    xset = sorted({i for f in tied for i in xs[f]})
     tec = T["TÉCNICOS"]
-    c1 = ["X" if i in xs[best] else pick(tec[i][0]) for i in range(14)]
+    c1 = ["X" if i in xset else pick(tec[i][0]) for i in range(14)]
     c2 = [pick(tec[i][1]) if tec[i][1] else pick(tec[i][0]) for i in range(14)]
     pleno = f"{tec[14][0] or '?'}-{tec[15][0] or '?'}" if len(tec) >= 16 else "?"
     # Elige 8 (sobre la columna 1): els 8 partits on el signe de la columna 1 és més probable segons Probables (les quotes
     # de les cases d'apostes); si no hi ha els % de Probables, els de LAE
-    pct, src = None, None
-    for f in ("PROBABLES", "LAE", "QUINIELISTA"):
-        if (T.get("_pct") or {}).get(f):
-            pct, src = T["_pct"][f], f
-            break
+    # (5/12, el David: «que agafi per l'elige 8 del mètode que ha fet servir») els % del filtre (o filtres empatats) de
+    # la columna 1; amb un empat, la mitjana dels seus %; si no n'hi ha, Probables → LAE → Quinielista
+    P = T.get("_pct") or {}
+    srcs = [f for f in tied if P.get(f)] or next(([f] for f in ("PROBABLES", "LAE", "QUINIELISTA") if P.get(f)), [])
+    src = " + ".join(f.capitalize() for f in srcs) if srcs else None
     e8 = []
-    if pct:
-        prob = [pct[i]["1X2".index(c1[i])] if c1[i] in "1X2" and c1[i] else 0 for i in range(14)]
+    if srcs:
+        prob = [round(sum(P[f][i]["1X2".index(c1[i])] for f in srcs) / len(srcs)) if c1[i] in "1X2" and c1[i] else 0 for i in range(14)]
         e8 = sorted(sorted(range(14), key=lambda i: -prob[i])[:8])
         e8 = [(i, prob[i]) for i in e8]
-    return {"best": best, "xcount": {f: len(v) for f, v in xs.items()}, "c1": c1, "c2": c2, "pleno": pleno, "e8": e8, "e8src": src}
+    return {"best": best, "tied": tied, "nx": len(xset), "xcount": {f: len(v) for f, v in xs.items()}, "c1": c1, "c2": c2, "pleno": pleno, "e8": e8, "e8src": src}
 
 
 def message(sch, R, T):
@@ -117,14 +122,15 @@ def message(sch, R, T):
     names = sch.get("matches") or []
     dia = ["dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte", "diumenge"][close.weekday()]
     lines = [f"🎫 Quiniela J{sch['jornada']} · tanca {dia} a les {close:%H:%M}. Proposta amb el teu mètode:",
-             f"Col. 1: X on {R['best'].capitalize()} té X a PROB. ({R['xcount'][R['best']]}); la resta, BASE de Técnicos",
+             (f"Col. 1: X on {R['best'].capitalize()} té X a PROB. ({R['xcount'][R['best']]}); la resta, BASE de Técnicos" if len(R.get("tied") or [1]) == 1 else
+              f"Col. 1: empat a {R['xcount'][R['best']]} X ({', '.join(f.capitalize() for f in R['tied'])}) → X a tots els seus partits amb X a PROB. ({R['nx']}); la resta, BASE de Técnicos"),
              "Col. 2: Técnicos (PROB. si n'hi ha; si no, BASE)", ""]
     for i in range(14):
         n = names[i] if i < len(names) else f"Partit {i + 1}"
         lines.append(f"{i + 1}. {n.title()}: {R['c1'][i]} | {R['c2'][i]}")
     lines += [f"15. Ple (BASE de Técnicos): {R['pleno']}",
               "", "X a PROB. per filtre: " + ", ".join(f"{f.capitalize()} {n}" for f, n in R["xcount"].items()),
-              ("Elige 8 (columna 1, els 8 signes més probables segons " + R["e8src"].capitalize() + "): "
+              ("Elige 8 (columna 1, els 8 signes més probables segons " + R["e8src"] + (", mitjana" if " + " in R["e8src"] else "") + "): "
                + ", ".join(f"{i + 1} ({R['c1'][i]} {p}%)" for i, p in R["e8"]) if R["e8"] else "Elige 8: no he pogut llegir els %, fes-lo a l'atzar")]
     return "\n".join(lines)
 
