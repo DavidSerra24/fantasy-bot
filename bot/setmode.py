@@ -15,3 +15,34 @@ def like_squad(when):
         return bool(frm) and when >= dt.datetime.fromisoformat(frm)
     except Exception:
         return False
+
+
+def restart_hold(sport, mode, st, now=None):
+    """(5/12, el David) un tauler perdut (FAILED) no es reinicia fins a les 8:00 (hora de Madrid) després dels seus partits:
+    les puntuacions encara es poden revisar i el nivell es pot acabar podent reclamar. Torna True si s'ha d'esperar
+    (i ho desa a state/set_hold.json perquè el planificador hi faci comprovacions fins aleshores)."""
+    from zoneinfo import ZoneInfo
+    from bot.web import load_json, save_json
+    MAD = ZoneInfo("Europe/Madrid")
+    now = now or dt.datetime.now(dt.timezone.utc)
+    ds = [dt.datetime.fromisoformat(a["game"]["date"].replace("Z", "+00:00")) for l in (st.get("myLineups") or []) if l
+          for a in (l.get("taskAppearances") or []) if a and a.get("game")]
+    key = f"{sport}:{mode}"
+    hold = load_json("set_hold.json", {}) or {}
+    if not ds:
+        return False
+    end = (max(ds) + dt.timedelta(hours=2)).astimezone(MAD)
+    rel = end.replace(hour=8, minute=0, second=0, microsecond=0)
+    if rel <= end:
+        rel += dt.timedelta(days=1)
+    rel = rel.astimezone(dt.timezone.utc)
+    if now < rel:
+        if hold.get(key) != rel.isoformat():
+            hold[key] = rel.isoformat()
+            save_json("set_hold.json", hold)
+            print(f"::notice title=Set {key}::tauler perdut; espero fins a {rel.astimezone(MAD):%d/%m %H:%M} per si es revisen les puntuacions")
+        return True
+    if key in hold:
+        hold.pop(key)
+        save_json("set_hold.json", hold)
+    return False

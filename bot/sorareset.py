@@ -217,6 +217,10 @@ def run(dry=False, sports=("NBA",), scan=False):
                     st = (b or {}).get("myCurrentStep") or st
                 except Exception as e:
                     rep.append(f"⚠️ {label}: no he pogut reclamar la recompensa ({str(e)[:150]})")
+            from bot.setmode import restart_hold
+            if st["state"] == "FAILED" and restart_hold(sp, mode, st):  # (5/12) espera fins a les 8:00 per si es revisen els punts
+                rep.append(f"⏳ {label}: nivell {st['level'] + 1} perdut de moment; espero fins a les 8:00 per si es revisen les puntuacions")
+                continue
             if st["state"] == "FAILED" and mode == "SQUAD" and not dry:
                 err = restart_squad(b, st, sp)
                 rep.append(f"🔄 {label}: nivell {st['level'] + 1} perdut; he tornat a començar el tauler d'equip" if not err

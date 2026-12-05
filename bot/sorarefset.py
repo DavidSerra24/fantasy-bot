@@ -389,6 +389,9 @@ def run(dry=False, focus=None):
             except Exception as e:
                 rep.append(f"⚠️ {label}: no he pogut reclamar ({str(e)[:150]})")
             b = gql_step({"m": mode})["currentUser"]["setBoard"]; st = b["myCurrentStep"]
+        from bot.setmode import restart_hold
+        if st["state"] == "FAILED" and restart_hold("FOOTBALL", mode, st):  # (5/12) espera fins a les 8:00 per si es revisen els punts
+            continue
         if st["state"] == "FAILED" and mode == "SQUAD" and not dry:  # tauler d'equip perdut: es torna a començar (8/11)
             from bot.sorareset import restart_squad
             err = restart_squad(b, st, "FOOTBALL")

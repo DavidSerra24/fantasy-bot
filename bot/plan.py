@@ -350,6 +350,19 @@ def plan(now=None, done=None, fast_only=False):
         k = f"sorarefclaim:{T.isoformat()}"
         if any(F + dt.timedelta(minutes=105) <= T <= L + dt.timedelta(minutes=210) for F, L in spans) and due(k, T, T + dt.timedelta(minutes=9)):
             add(k, T, "sorarefclaim", T.isoformat(), T + dt.timedelta(minutes=9))
+    # (5/12, el David) tauler del Set perdut després dels partits: no es reinicia fins a les 8:00; mentrestant, una
+    # comprovació cada hora (:02) per si les puntuacions es revisen i es pot reclamar, i una a l'hora de reiniciar
+    for key, rel in (load_json("set_hold.json", {}) or {}).items():
+        try:
+            R_ = dt.datetime.fromisoformat(rel)
+        except Exception:
+            continue
+        sp_ = key.split(":")[0]
+        for i in range(3):
+            T = min(now.replace(minute=2, second=0, microsecond=0) + dt.timedelta(hours=i), R_ + dt.timedelta(minutes=2))
+            k = f"sethold:{key}:{T.isoformat()[:16]}"
+            if T <= R_ + dt.timedelta(minutes=2) and due(k, T, T + dt.timedelta(minutes=50)):
+                add(k, T, "soraresetclaim" if sp_ == "NBA" else "sorarefclaim", T.isoformat()[:16], T + dt.timedelta(minutes=50))
     for gd in load_json("sorare_fset.json", {}).get("games", []):
         G = dt.datetime.fromisoformat(gd.replace("Z", "+00:00"))
         for mins in (20, 8, 2):
