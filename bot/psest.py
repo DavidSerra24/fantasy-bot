@@ -196,7 +196,11 @@ def fill(sidata, source="mister", comp="laliga2", log=print):
                 best = max(cand, key=lambda q: name_score(p.get("name") or "", q["name"]), default=None)
                 if best and name_score(p.get("name") or "", best["name"]) < 75:
                     best = _same_surname(p.get("name") or "", cand)  # «Quique Ribes» (SorareInside) = «Kike Ribes» (Mister), 7/11
-                if not best or name_score(p.get("name") or "", best["name"]) < 75:
+                    # (5/12) abans, el de cognom igual es descartava a la línia següent (el nom no arriba a 75) i Kike
+                    # Ribes es quedava sense PS estimat
+                    if not best:
+                        best = _anywhere(p.get("name") or "", every)
+                elif not best:
                     best = _anywhere(p.get("name") or "", every)  # (27/11) Pyshchur: al Mister surt en un altre equip
                 if best and best.get("avg") is not None:
                     items.append((p, best["avg"], home, t))
