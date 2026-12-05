@@ -1,19 +1,20 @@
-"""Prova (3/12): bonificació (%) de les cartes al banc del Set (futbol i NBA)."""
-from collections import Counter
+"""Prova (5/12): estadístiques dels picks de les missions (pick_stats) i imatge, sense enviar."""
+import datetime as dt
+from bot import soraremissions as sm
 from bot.sorare import gql, token
-from bot.sorareset import gql_step
-Q = """query($st: String!, $after: String) { currentUser { step(id: $st) { myFilteredBench(filters: {}, first: 100, after: $after) {
-  pageInfo { hasNextPage endCursor } nodes { ... on ComposeTeamBenchCard { bonus anyCard { slug xp } anyPlayer { displayName } } } } } } }"""
-for sp in ("FOOTBALL", "NBA"):
-    st = gql_step({"sp": sp, "m": "CAREER"})["currentUser"]["setBoard"]["myCurrentStep"]
-    out, after = [], None
-    for _ in range(40):
-        d = gql(Q, {"st": st["id"], "after": after}, token=token())["currentUser"]["step"]["myFilteredBench"]
-        out += [n for n in d["nodes"] if n]
-        if not d["pageInfo"]["hasNextPage"]:
-            break
-        after = d["pageInfo"]["endCursor"]
-    c = Counter(round(n.get("bonus") or 0, 3) for n in out)
-    print("PROBE", sp, len(out), sorted(c.items()))
-    top = sorted(out, key=lambda n: -(n.get("bonus") or 0))[:8]
-    print("PROBE top", sp, [(n["anyPlayer"]["displayName"], n.get("bonus"), n["anyCard"]["xp"]) for n in top])
+from bot.digest import _ok
+now = dt.datetime.now(dt.timezone.utc)
+blocks = []
+for pri, rarity, t in sm.list_tasks([]):
+    tk = gql(sm.TASK, {"id": t["id"].split(":")[-1]}, token=token())["currentUser"]["task"]
+    pl = []
+    for a in (tk or {}).get("taskAppearances") or []:
+        if a and a.get("game") and dt.datetime.fromisoformat(a["game"]["date"].replace("Z", "+00:00")) < now - dt.timedelta(hours=2):
+            b = sm.pick_stats(t["sport"], tk, a)
+            pl.append({"name": a["anyPlayer"]["displayName"], "pic": (a.get("anyCard") or {}).get("pictureUrl"), "ok": _ok(a.get("status")), "badge": b, "status": a.get("status")})
+            print("PROBE", t["sport"], tk.get("title"), [x.get("name") for x in tk.get("decisiveStats") or []], a["anyPlayer"]["displayName"], a.get("status"), "→", b)
+    if pl:
+        blocks.append({"kind": "mission", "title": tk.get("title"), "tag": rarity, "won": True, "desc": tk.get("description") or "", "players": pl})
+from bot.tgimg import render_digest
+png = render_digest("🎁 Missions reclamades (prova)", blocks[:4])
+print("PROBE imatge", len(png), "bytes")

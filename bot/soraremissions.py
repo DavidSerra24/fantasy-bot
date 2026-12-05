@@ -284,6 +284,40 @@ def reward_text(rs):
     return ", ".join(out) or "sense recompensa (cap pick encertat)"
 
 
+DSTAT = {"goals": "gol", "goal": "gol", "goal_assist": "assist.", "assist": "assist.", "assists": "assist.", "clean_sheet_60": "porteria 0",
+         "clean_sheet": "porteria 0", "penalty_save": "penal aturat", "last_man_tackle": "últim home", "clearance_off_line": "salvada sota pals",
+         "assist_penalty_won": "penal provocat", "penalty_won": "penal provocat"}
+
+
+def pick_stats(sport, task, a):
+    """(5/12, el David) què ha fet el jugador d'un pick d'una missió acabada: «2 gol», «57 passes», «34 pts»…"""
+    slug, gid = (a.get("anyPlayer") or {}).get("slug"), ((a.get("game") or {}).get("id") or "").split(":")[-1]
+    if not slug or not gid:
+        return ""
+    try:
+        if sport == "NBA":
+            d = gql("""query($s: String!, $g: ID!) { anyPlayer(slug: $s) { ... on NBAPlayer { playerGameScore(gameId: $g) { score } } } }""",
+                    {"s": slug, "g": gid}, token=token())
+            sc = ((d.get("anyPlayer") or {}).get("playerGameScore") or {}).get("score")
+            return f"{sc:.0f} pts" if sc is not None else ""
+        stats = task.get("decisiveStats") or []
+        fields = " ".join(camel(x["name"]) for x in stats if x.get("name"))
+        d = gql("""query($s: String!, $g: ID!) { anyPlayer(slug: $s) { ... on Player { playerGameScore(gameId: $g) { score
+                  ... on PlayerGameScore { positiveDecisiveStats { stat statValue } anyPlayerGameStats { ... on PlayerGameStats { minsPlayed %s } } } } } } }""" % fields,
+                {"s": slug, "g": gid}, token=token())
+        g = (d.get("anyPlayer") or {}).get("playerGameScore") or {}
+        st = g.get("anyPlayerGameStats") or {}
+        if stats:  # missió d'estadística: el valor de l'estadística
+            return ", ".join(f"{st.get(camel(x['name'])) or 0} {x.get('shortName') or x['name']}" for x in stats if x.get("name"))
+        pos = [f"{int(x['statValue'])} {DSTAT.get(x['stat'], x['stat'].replace('_', ' '))}" for x in g.get("positiveDecisiveStats") or [] if x.get("statValue")]
+        if pos:
+            return ", ".join(pos)
+        return "0 min" if st.get("minsPlayed") == 0 else (f"{g['score']:.0f} pts" if g.get("score") is not None else "")
+    except Exception as e:
+        print(f"::warning title=missió estadístiques::{slug}: {str(e)[:150]}")
+        return ""
+
+
 def claim_done(rep):
     """Reclama les recompenses de les missions acabades (COMPLETED): mentre no es reclamen, Sorare no dona les noves
     (p. ex. el «Decisive Picker» de l'1/11 no va sortir fins que el David va reclamar les d'ahir)."""
@@ -304,6 +338,7 @@ def claim_done(rep):
                     rep.append(f"📦 {t.get('title')}: recompensa per obrir tu (no la reclamo) — {', '.join(sorted(kinds)) or '?'}")
                     save_json("sorare_left_rewards.json", (left + [t["id"]])[-200:])
                 continue
+            tk = None
             try:  # abans de reclamar, l'estat final dels picks per al resum del matí (12/11)
                 from bot import digest
                 tk = gql(TASK, {"id": t["id"].split(":")[-1]}, token=token())["currentUser"]["task"]
@@ -324,6 +359,23 @@ def claim_done(rep):
             if ok:
                 n += 1
                 rep.append(f"🎁 {t.get('title')} ({(t.get('rarity') or 'Set').replace('_', ' ')}{', NBA' if sport == 'NBA' else ''}): {got}")
+                try:  # (5/12, el David) qui l'ha completada i què ha fet, també en imatge
+                    from bot.digest import _ok
+                    pl = []
+                    for a in sorted((tk or {}).get("taskAppearances") or [], key=lambda a: a.get("index", 0)):
+                        if not a:
+                            continue
+                        b_ = pick_stats(sport, tk, a)
+                        pl.append({"name": a["anyPlayer"]["displayName"], "pic": (a.get("anyCard") or {}).get("pictureUrl"),
+                                   "ok": _ok(a.get("status")), "badge": b_, "status": a.get("status")})
+                    if pl:
+                        DONE_IMG.append({"kind": "mission", "title": t.get("title") or "Missió", "tag": (t.get("rarity") or "Set") + (" · NBA" if sport == "NBA" else ""),
+                                         "won": True, "res": "RECLAMADA", "desc": f"{(tk or {}).get('description') or ''} · {got}".strip(" ·"), "players": pl})
+                        who = ", ".join(f"{p_['name']}{' (' + p_['badge'] + ')' if p_['badge'] else ''}" for p_ in pl if p_["ok"]) \
+                            or ", ".join(f"{p_['name']}{' (' + p_['badge'] + ')' if p_['badge'] else ''}" for p_ in pl)
+                        rep[-1] += f" · {who}"
+                except Exception as e:
+                    print(f"::warning title=missió reclamada::{str(e)[:150]}")
                 try:
                     from bot import digest
                     digest.event(rep[-1])
@@ -331,7 +383,17 @@ def claim_done(rep):
                     pass
             else:
                 rep.append(f"⚠️ no he pogut reclamar {t.get('title')}: {err[:150]}")
+    if DONE_IMG:  # (5/12) imatge de les missions reclamades: qui ha encertat (✅) i què ha fet
+        try:
+            from bot.tgimg import send_digest
+            send_digest("🎁 Missions reclamades", list(DONE_IMG), caption="\n".join(r for r in rep if r.startswith("🎁"))[:1000])
+        except Exception as e:
+            print(f"::warning title=missions imatge::{str(e)[:150]}")
+        DONE_IMG.clear()
     return n
+
+
+DONE_IMG = []
 
 
 def list_tasks(rep):
