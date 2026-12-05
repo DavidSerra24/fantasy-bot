@@ -289,6 +289,11 @@ DSTAT = {"goals": "gol", "goal": "gol", "goal_assist": "assist.", "assist": "ass
          "assist_penalty_won": "penal provocat", "penalty_won": "penal provocat"}
 
 
+SNAME = {"accurate_pass": "passades bones", "was_fouled": "faltes rebudes", "duel_won": "duels guanyats", "goals": "gols",
+         "won_tackle": "entrades guanyades", "ontarget_scoring_att": "xuts a porta", "total_scoring_att": "xuts", "goal_assist": "assistències",
+         "big_chance_created": "ocasions creades", "interception_won": "intercepcions", "saves": "aturades", "fouls": "faltes"}
+
+
 def pick_stats(sport, task, a):
     """(5/12, el David) què ha fet el jugador d'un pick d'una missió acabada: «2 gol», «57 passes», «34 pts»…"""
     slug, gid = (a.get("anyPlayer") or {}).get("slug"), ((a.get("game") or {}).get("id") or "").split(":")[-1]
@@ -308,11 +313,13 @@ def pick_stats(sport, task, a):
         g = (d.get("anyPlayer") or {}).get("playerGameScore") or {}
         st = g.get("anyPlayerGameStats") or {}
         if stats:  # missió d'estadística: el valor de l'estadística
-            return ", ".join(f"{st.get(camel(x['name'])) or 0} {x.get('shortName') or x['name']}" for x in stats if x.get("name"))
+            return ", ".join(f"{st.get(camel(x['name'])) or 0} {SNAME.get(x['name'], x.get('shortName') or x['name'])}" for x in stats if x.get("name"))
         pos = [f"{int(x['statValue'])} {DSTAT.get(x['stat'], x['stat'].replace('_', ' '))}" for x in g.get("positiveDecisiveStats") or [] if x.get("statValue")]
         if pos:
             return ", ".join(pos)
-        return "0 min" if st.get("minsPlayed") == 0 else (f"{g['score']:.0f} pts" if g.get("score") is not None else "")
+        if not st.get("minsPlayed"):
+            return "no ha jugat"
+        return "cap acció decisiva" + (f" · {g['score']:.0f} pts" if g.get("score") is not None else "")
     except Exception as e:
         print(f"::warning title=missió estadístiques::{slug}: {str(e)[:150]}")
         return ""
