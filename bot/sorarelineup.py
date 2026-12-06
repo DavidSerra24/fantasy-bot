@@ -884,7 +884,7 @@ def arena_props(fx, final=False, approved=(), rar="limited"):
             GLISTS[rar] = (sorted([q for q in pool if q["girona"]], key=lambda q: -(q.get("proj") or 0)),
                            sorted([q for q in pool if not q["girona"] and _when(q) >= G],
                                   key=lambda q: (q["tier"], -(q.get("proj") or 0), -(q.get("avg15") or q.get("avg") or 0))))
-            print(f"::notice title=sorare arena girona {rar}::" + ", ".join(f"{q['name']} ({q['pos'][:3]}, {q['avg']:.0f}{', titular' if q.get('xi') else ''})" for q in gpool))
+            print(f"::notice title=sorare arena girona {rar}::" + ", ".join(f"{q['name']} ({q['pos'][:3]}, {q.get('grade') or '?'} {q.get('proj') or 0:.1f} prev., mitj. {q['avg']:.0f}{', titular' if q.get('xi') else ''})" for q in GLISTS[rar][0]))
         pool = [q for q in pool if not q["girona"]]
     dates = sorted({_when(q) for q in pool + gpool})
     done_ap = []
