@@ -2,10 +2,11 @@
 from bot import sorarelineup as sl
 from bot.sorare import gql, token
 NAMES = ["judd", "min-su", "minsu", "kim min", "camara", "camará"]
-fx = gql(sl.FIXTURE, token=token())["so5"]["so5Fixture"]
+fx = gql(sl.FIXTURE_LIVE, token=token())["so5"]["so5Fixture"]
 print("PROBE GW", fx["gameWeek"])
-lbs = [l for l in fx["so5Leaderboards"] if l.get("isArena")] or fx["so5Leaderboards"]
-lb = next((l for l in lbs if (l.get("mainRarityType") or "").lower() == "limited"), lbs[0])
+lbs = [l for l in fx["so5Leaderboards"] if (l.get("mainRarityType") or "").lower() == "limited" and (l.get("canCompose") or {}).get("value")]
+print("PROBE oberts", [l["slug"] for l in lbs])
+lb = next((l for l in lbs if l.get("isArena") and "beginner" in l["slug"]), None) or next((l for l in lbs if "all_star" in l["slug"]), lbs[0])
 print("PROBE lb", lb["slug"])
 pct = {}
 for lo in (9000, 8000, 7000, 6000, 5000, 4000, 3000, 2000, 1000, 0):
