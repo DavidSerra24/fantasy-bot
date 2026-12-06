@@ -282,6 +282,9 @@ def apply_api(squad, cid, dry=False):
         if not ok:
             print(f"::warning title=mister api::l'onze no ha quedat igual per l'API ({problems}); ho faig amb el navegador")
             return None
+        if not capok:  # (6/12) «Expired JWT Token» al capità per l'API: l'onze ja hi és, el capità es posa amb el navegador
+            print(f"::warning title=mister api::el capità no ha quedat posat per l'API ({problems}); ho faig amb el navegador")
+            return None
         line = ("✅ " if capok else "⚠️ ") + desc
         if not capok:
             line += " | ❗ el capità no ha quedat posat"
