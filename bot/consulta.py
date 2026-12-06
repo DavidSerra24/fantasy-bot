@@ -37,10 +37,36 @@ def find(data, q):
     return best if bs >= 60 else None
 
 
+def team_dump(data, q, league):
+    t = max(data.get("_order", []), key=lambda x: name_score(q, x), default=None)
+    if not t or name_score(q, t) < 60:
+        print(f"::error::no trobo l'equip {q}")
+        return
+    st, sub = [], []
+    for r in data.get(t) if isinstance(data.get(t), list) else []:
+        for p in r:
+            st.append(p)
+            for x in p.get("subs") or []:
+                sub.append({**x, "for": p["name"]})
+    st.sort(key=lambda p: (-(p.get("pct") or 0), p.get("ps") is None, -(p.get("ps") or 0)))
+    lines = [f"📋 {t} · {league} ({data.get('_gw')}) — titulars previstos (% · PS)"]
+    lines += [f"{p.get('pct') if p.get('pct') is not None else '-'}% · {p.get('ps') if p.get('ps') is not None else '-'} · {p['name']}" for p in st]
+    if sub:
+        lines.append("Suplents llistats: " + "; ".join(f"{x.get('name')} {x.get('pct') if x.get('pct') is not None else '-'}% (per {x['for']})" for x in sub))
+    for k, lab in (("_bench", "Bench"), ("_dnp", "DNP")):
+        v = (data.get(k) or {}).get(t) or []
+        if v:
+            lines.append(lab + ": " + ", ".join(x if isinstance(x, str) else str(x.get("name", x)) for x in v))
+    for l in lines:
+        print(l)
+        print("::notice title=c::" + l)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lliga", default="laliga2")
-    ap.add_argument("--jugadors", required=True)
+    ap.add_argument("--jugadors", default="")
+    ap.add_argument("--equip", default="", help="(6/12) tots els jugadors d'un equip (titulars, suplents, Bench i DNP)")
     ap.add_argument("--dia", default=None, help="AAAA-MM-DD (per defecte, avui)")
     a = ap.parse_args()
     names = [x.strip() for x in a.jugadors.replace("\n", ",").split(",") if x.strip()]
@@ -54,6 +80,8 @@ def main():
         country, league = LEAGUES[a.lliga]
         data = si.extract_league(pg, country, league, day)
         b.close()
+    if a.equip:
+        return team_dump(data, a.equip, league)
     rows = []
     for n in names:
         f = find(data, n)

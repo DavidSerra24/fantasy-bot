@@ -7,7 +7,10 @@ on:
         default: "laliga2"
       jugadors:
         description: "Jugadors separats per comes (p. ex. Matos, Alemañ, Tomeo)"
-        required: true
+        default: ""
+      equip:
+        description: "(opcional) un equip sencer, p. ex. Girona"
+        default: ""
 jobs:
   consulta:
     runs-on: ubuntu-24.04
@@ -26,7 +29,7 @@ jobs:
           key: state-${{ github.run_id }}
           restore-keys: state-
       - run: pip install -r requirements.txt && (python -m playwright install --with-deps chromium || python -m playwright install --with-deps chromium || python -m playwright install chromium)
-      - run: python -m bot.consulta --lliga "${{ github.event.inputs.lliga }}" --jugadors "${{ github.event.inputs.jugadors }}"
+      - run: python -m bot.consulta --lliga "${{ github.event.inputs.lliga }}" --jugadors "${{ github.event.inputs.jugadors }}" --equip "${{ github.event.inputs.equip }}"
         env:
           SI_EMAIL: ${{ secrets.SI_EMAIL }}
           SI_PASSWORD: ${{ secrets.SI_PASSWORD }}
