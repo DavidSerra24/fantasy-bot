@@ -50,22 +50,32 @@ jobs:
       - name: Executar
         if: steps.plan.outputs.has == 'true'
         run: python -m bot.execute
+      # (6/12) sense feina: abans s'adormia 25 min sense llegir Telegram ni desar l'estat (els botons de noms dubtosos
+      # no feien res o es perdien). Ara mira Telegram i el pla cada 3 min; si surt feina, acaba de seguida i encadena
+      - name: Esperar (sense feina) llegint Telegram
+        if: steps.plan.outputs.has != 'true'
+        run: |
+          for i in $(seq 8); do
+            sleep 180
+            python -m bot.plan > /tmp/plan.txt 2>&1 || true
+            grep -q "^Accions: \[\]" /tmp/plan.txt || { echo "hi ha feina: encadeno"; break; }
+          done
       - name: Fusionar l'estat amb el més recent (13/11, cursa entre execucions)
-        if: always() && steps.plan.outputs.has == 'true'
+        if: always()
         run: rm -rf .state_mine && mv state .state_mine && mkdir -p state
       - uses: actions/cache/restore@v4
-        if: always() && steps.plan.outputs.has == 'true'
+        if: always()
         with:
           path: |
             state
             !state/session_*.json
           key: state-merge-${{ github.run_id }}
           restore-keys: state-
-      - if: always() && steps.plan.outputs.has == 'true'
+      - if: always()
         run: |  # només els fitxers que aquesta execució ha canviat trepitgen l'estat més recent
           cd .state_mine && find . -type f -newer ../.state_start -exec cp --parents {} ../state/ \; && cd .. && ls state | wc -l
       - uses: actions/cache/save@v4
-        if: always() && steps.plan.outputs.has == 'true'
+        if: always()
         with:
           path: |
             state
@@ -74,14 +84,7 @@ jobs:
       # (20/11) GitHub de vegades no arrenca les execucions programades durant hores (el 20/11 de 5:25 a 9:00 no en va
       # arrencar cap i no es va fer el mercat de les 6:00): en acabar, cada execució amb feina deixa la següent a la cua
       - name: Encadenar la següent execució
-        if: always() && steps.plan.outputs.has == 'true'
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST repos/${{ github.repository }}/actions/workflows/auto.yml/dispatches -f ref=main || true
-      # (30/11) si no hi havia feina, l'execució acabava sense encadenar la següent i, com que GitHub no va arrencar
-      # cap execució programada de 13:50 a 22:40, el bot va estar aturat tota la tarda: ara espera 25 min i encadena igualment
-      - name: Esperar i encadenar (sense feina)
-        if: steps.plan.outputs.has != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: sleep 1500 && (gh api -X POST repos/${{ github.repository }}/actions/workflows/auto.yml/dispatches -f ref=main || true)
