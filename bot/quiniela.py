@@ -101,6 +101,29 @@ def run(comp, text="", remind=None):
             pg.goto(url, wait_until="domcontentloaded")
             pg.wait_for_timeout(2500)
         st = state(pg)
+        # (7/12) partits d'una altra competició enviats junts (els aplaçats de LaLiga i LaLiga 2 amb la Champions): els que
+        # no hi són es proven a les quinieles de les altres competicions
+        extra = []
+        left = [pk for pk in picks if f"NOMATCH {pk[0]}-{pk[1]}" in log]
+        for oc in [c for c in ("laliga2", "laliga", "champions", "premier-league", "serie-a") if c != comp]:
+            if not left or remind is not None:
+                break
+            try:
+                ou = f"{BASE}{oc}/quiniela"
+                pg.goto(ou, wait_until="domcontentloaded")
+                pg.wait_for_timeout(2500)
+                inject(pg, "p11")
+                lg = pg.evaluate("(p) => __p11.quiniela(p)", left)
+                ok_ = [x for x in lg if not x.startswith("NOMATCH")]
+                if ok_:
+                    pg.wait_for_timeout(5000)
+                    pg.goto(ou, wait_until="domcontentloaded")
+                    pg.wait_for_timeout(2500)
+                    extra.append((oc, ok_))
+                    left = [pk for pk in left if f"NOMATCH {pk[0]}-{pk[1]}" in lg]
+            except Exception as ex:
+                print(f"::warning title=quiniela {oc}::{type(ex).__name__} {str(ex)[:120]}")
+        log = [x for x in log if not x.startswith("NOMATCH")] + [f"NOMATCH {pk[0]}-{pk[1]}" for pk in left]
         b.close()
     if remind is not None:
         empty = [l for l in st if "---" in l and "🔒" not in l]
@@ -112,6 +135,8 @@ def run(comp, text="", remind=None):
         print("::notice title=q::" + (" | ".join(empty) if empty else "quiniela ja feta"))
         return
     lines = [f"🎯 Quiniela {NAMES.get(comp, comp)}" + (" (desada, comprovat recarregant)" if picks else "") + ":"] + st
+    for oc, ok_ in extra:
+        lines.append(f"➕ A la Quiniela {NAMES.get(oc, oc)}: " + "; ".join(ok_))
     bad = [l for l in log if l.startswith("NOMATCH")]
     if bad:
         lines.append("⚠️ No he trobat: " + ", ".join(x.replace("NOMATCH ", "") for x in bad))
