@@ -18,6 +18,13 @@ with sync_playwright() as p:
         its = pg.evaluate("() => [...document.querySelectorAll('#playerList .player-item')].map(e => [e.dataset.posicion, e.dataset.nombre, e.dataset.nombrecorto])")
         on = pg.evaluate("() => [...document.querySelectorAll('#campoAlineacion .player-on-field')].filter(e=>e.offsetParent!==null).map(e => e.dataset.id+' '+e.style.left+','+e.style.top+' '+e.style.transform)")
         print(f"::notice title={s} camp::tàctica {pg.evaluate('() => document.getElementById(\'tacticaSelector\')?.value')} · " + " | ".join(on))
+        sl = pg.evaluate("() => [...document.querySelectorAll('.choose-slot-btn[data-slot]')].map(b => b.dataset.slot+'@'+b.style.left+','+b.style.top)")
+        print(f"::notice title={s} slots::" + " ".join(sl))
+        if sl:
+            pg.evaluate("() => document.querySelector('.choose-slot-btn[data-slot]').click()")
+            pg.wait_for_timeout(3000)
+            r = pg.evaluate("() => { const its=[...document.querySelectorAll('#playerList .player-item')]; return its.length+' items; visibles '+its.filter(e=>e.offsetParent!==null).length+'; pos '+[...new Set(its.map(e=>e.dataset.posicion))].join('/')+'; sel '+(document.getElementById('playerSelector')?.className||'-')+' '+(document.getElementById('playerSelector')?.innerText||'').slice(0,300).replace(/\\s+/g,' ') }")
+            print(f"::notice title={s} clic::" + r)
         for pos in ("Portero", "Defensa", "Mediocampista", "Delantero"):
             l = [f"{n}" + (f" ({c})" if c and c != n else "") for q, n, c in its if q == pos]
             print(f"::notice title={s} {pos}::" + ", ".join(l))
