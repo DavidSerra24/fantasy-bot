@@ -167,6 +167,10 @@ def fill_team(page, comp, slug, entry, prev):
     page.goto(f"{BASE}{comp}/equipo/{slug}", wait_until="domcontentloaded")
     wait_field(page)
     inject(page, "p11")
+    # (7/12) jornada només de partits aplaçats: els equips que no hi juguen surten bloquejats (selector de tàctica
+    # «locked»); no s'hi pot fer res i abans sortien com «no trobo el porter»
+    if page.evaluate("() => { const w = document.querySelector('.tactica-selector-tom'); return !!(w && w.classList.contains('locked')) }"):
+        return {"locked": True, "msg": "LOCKED", "check": {"n": 0, "icons": 0, "tactic": "", "off": 0}}
     golov = CFG["goleador_override"].get(f"{comp}/{slug}")
     res = page.evaluate("([e,p,g]) => __p11.runTeam(e,p,g)", [entry, prev, golov])
     # Comprovació: recarregar i mirar què s'ha desat.
@@ -243,6 +247,7 @@ def run(comps, force=False, max_hours=30.0):
             prev_all = load_json(f"p11_{comp}.json")
             ok, bad, pending = 0, [], []
             skipped = 0
+            locked = []
             for slug, entry in entries.items():
                 # Només compten els jugadors i la seva posició a l'onze (no els punts projectats)
                 # (i si ja tenen punts projectats, perquè les icones en depenen: abans de tenir-ne no es poden posar bé)
@@ -260,6 +265,9 @@ def run(comps, force=False, max_hours=30.0):
                     continue  # res no ha canviat des de l'última vegada
                 try:
                     res = fill_team(pg, comp, slug, entry, prev_all.get(slug))
+                    if res.get("locked"):
+                        locked.append(slug)
+                        continue
                     res["hash"] = h
                     res["jornada"] = info.get("end")
                     prev_all[slug] = res
@@ -295,7 +303,9 @@ def run(comps, force=False, max_hours=30.0):
                 except Exception as e:  # un equip no ha d'aturar la resta
                     bad.append(f"{slug}: error {type(e).__name__} {str(e)[:80]}")
                 save_json(f"p11_{comp}.json", prev_all)
-            line = f"✅ {comp} ({sidata.get('_gw')}): {ok}/{len(info['slugs'])} equips correctes ({skipped} sense canvis), tanca d'aquí a {info['hours']:.1f} h"
+            line = f"✅ {comp} ({sidata.get('_gw')}): {ok}/{len(info['slugs']) - len(locked)} equips correctes ({skipped} sense canvis), tanca d'aquí a {info['hours']:.1f} h"
+            if locked:
+                line += f"\n  🔒 no juguen aquesta jornada (tancats a Predicted11): {len(locked)} equips"
             if waiting:
                 line += f"\n  ⏳ onze encara no disponible a SorareInside: {', '.join(waiting)}"
             if skipped_pp:
