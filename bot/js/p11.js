@@ -59,6 +59,20 @@ window.__p11 = (function () {
     const { f, sizes, flat } = formation(rows);
     document.getElementById('tacticaSelector').tomselect.setValue(f); await sleep(1200);
     const order = slotsOrdered(sizes); log.formation = f;
+    // (7/12) Predicted11 desa la posició de la cantonada de dalt a l'esquerra del botó de la casella (no el centre), i
+    // amb la finestra petita del bot els jugadors quedaven desplaçats (46-85 en lloc de 50-87): es desa la de la tàctica
+    if (!window.__p11fetch) {
+      window.__p11fetch = window.fetch;
+      window.fetch = function (u, o) {
+        try {
+          const m = typeof u === 'string' && u.match(/^(.*\/respuestas\/set\/p11\/[^/]+\/[^/]+\/)(\d+)(\/\d+\/POS\/)[\d.]+-[\d.]+$/);
+          const tac = (window.tacticasData || {})[document.getElementById('tacticaSelector')?.value];
+          const c = m && tac && tac[Number(m[2]) - 1];
+          if (c) u = m[1] + m[2] + m[3] + c.x + '-' + c.y;
+        } catch (e) {}
+        return window.__p11fetch.call(this, u, o);
+      };
+    }
     const used = new Set(); const placed = [];
     for (let k = 0; k < flat.length; k++) {
       const p = flat[k]; const btn = document.querySelector('.choose-slot-btn[data-slot="' + order[k] + '"]');
@@ -112,14 +126,18 @@ window.__p11 = (function () {
   }
   function state() {
     const on = [...document.querySelectorAll('#campoAlineacion .player-on-field')].filter(e => e.offsetParent !== null);
-    return { tactic: document.getElementById('tacticaSelector')?.value, n: on.length, icons: on.filter(e => e.querySelector('.p11-player-icon')?.dataset.icon).length,
+    // (7/12) jugadors fora de les posicions de la tàctica (desats amb la posició de la cantonada del botó)
+    const tac = (window.tacticasData || {})[document.getElementById('tacticaSelector')?.value] || [];
+    const off = tac.length ? on.filter(e => { const x = parseFloat(e.style.left), y = parseFloat(e.style.top);
+      return !tac.some(c => Math.abs(c.x - x) < 1.5 && Math.abs(c.y - y) < 1.5); }).length : 0;
+    return { tactic: document.getElementById('tacticaSelector')?.value, n: on.length, off, icons: on.filter(e => e.querySelector('.p11-player-icon')?.dataset.icon).length,
       names: on.map(e => e.dataset.id) };
   }
   // Omple un equip. entry = {rows}, prev = {sig, placed} desat de l'última vegada (o null).
   async function runTeam(entry, prev, golOv) {
     const sig = entry.rows.map(r => r.map(p => p.name).join(',')).join('|');
     const st = state(); let res = prev && prev.placed ? prev : null; let msg = '';
-    if (!res || prev.sig !== sig || st.tactic === 'Manual' || st.n < 11) {
+    if (!res || prev.sig !== sig || st.tactic === 'Manual' || st.n < 11 || st.off > 0) {
       const log = await fill(entry.rows, {});
       res = { sig, formation: log.formation, placed: log.placed }; msg = 'FILLED ' + log.formation + ' ' + log.placed.length + (log.unmatched.length ? ' UN:' + log.unmatched.join(',') : '') + (log.amb.length ? ' AMB:' + log.amb.join(',') : '') + (log.subbed ? ' SUBSTITUT:' + log.subbed.join(',') : '') + (log.doubt.length ? ' DUBTE:' + log.doubt.join('|') : '') + (log.forced ? ' FORÇAT:' + log.forced.join('|') : '');
     }

@@ -241,7 +241,7 @@ def run(comps, force=False, max_hours=30.0):
                 # l'onze de SorareInside era igual que el de la jornada anterior (equips que no havien jugat per un
                 # aplaçament), no es feia la jornada nova
                 if not force and pv.get("hash") == h and pv.get("jornada") == info.get("end") and info.get("end") \
-                        and c0.get("n") == 11 and c0.get("icons") == 3 and c0.get("tactic") != "Manual" \
+                        and c0.get("n") == 11 and c0.get("icons") == 3 and c0.get("tactic") != "Manual" and c0.get("off") == 0 \
                         and not re.search(r"UN:|AMB:|SUBSTITUT:", pv.get("msg") or ""):  # (7/12) els que tenien un «no trobo» es tornen a fer
                     ok += 1
                     skipped += 1
