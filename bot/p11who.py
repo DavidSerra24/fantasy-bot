@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 from bot.p11 import BASE
 from bot.web import login_predicted11, new_context, save_session
 
-comp, slugs = sys.argv[1], sys.argv[2:]
+comp, slugs = sys.argv[1], [a for a in sys.argv[2:] if not a.startswith("--")]
 with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = new_context(b, "predicted11")
@@ -18,6 +18,13 @@ with sync_playwright() as p:
         its = pg.evaluate("() => [...document.querySelectorAll('#playerList .player-item')].map(e => [e.dataset.posicion, e.dataset.nombre, e.dataset.nombrecorto])")
         on = pg.evaluate("() => [...document.querySelectorAll('#campoAlineacion .player-on-field')].filter(e=>e.offsetParent!==null).map(e => e.dataset.id+' '+e.style.left+','+e.style.top+' '+e.style.transform)")
         print(f"::notice title={s} camp::tàctica {pg.evaluate('() => document.getElementById(\'tacticaSelector\')?.value')} · " + " | ".join(on))
+        if "--reset" in sys.argv:
+            r = pg.evaluate("""async () => { const rb=document.getElementById('resetFieldBtn'); const o=[]; o.push('rb '+(rb?rb.className+' vis='+(rb.offsetParent!==null):'-'));
+              rb && rb.click(); await new Promise(r=>setTimeout(r,1500)); const pop=document.getElementById('resetConfirmPopup'); const cb=document.getElementById('confirmResetBtn');
+              o.push('pop '+(pop?pop.style.display:'-')+' cb vis='+(cb?cb.offsetParent!==null:'-')); cb && cb.click(); await new Promise(r=>setTimeout(r,2500));
+              o.push('on '+[...document.querySelectorAll('#campoAlineacion .player-on-field')].filter(e=>e.offsetParent!==null).length+' slots '+document.querySelectorAll('.choose-slot-btn[data-slot]').length);
+              return o.join(' | ') }""")
+            print(f"::notice title={s} reset::" + r)
         sl = pg.evaluate("() => [...document.querySelectorAll('.choose-slot-btn[data-slot]')].map(b => b.dataset.slot+'@'+b.style.left+','+b.style.top)")
         print(f"::notice title={s} slots::" + " ".join(sl))
         if sl:
