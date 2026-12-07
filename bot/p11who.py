@@ -16,6 +16,8 @@ with sync_playwright() as p:
         pg.goto(f"{BASE}{comp}/equipo/{s}", wait_until="domcontentloaded")
         pg.wait_for_timeout(2500)
         its = pg.evaluate("() => [...document.querySelectorAll('#playerList .player-item')].map(e => [e.dataset.posicion, e.dataset.nombre, e.dataset.nombrecorto])")
+        on = pg.evaluate("() => [...document.querySelectorAll('#campoAlineacion .player-on-field')].filter(e=>e.offsetParent!==null).map(e => e.dataset.id+' '+e.style.left+','+e.style.top+' '+e.style.transform)")
+        print(f"::notice title={s} camp::tàctica {pg.evaluate('() => document.getElementById(\'tacticaSelector\')?.value')} · " + " | ".join(on))
         for pos in ("Portero", "Defensa", "Mediocampista", "Delantero"):
             l = [f"{n}" + (f" ({c})" if c and c != n else "") for q, n, c in its if q == pos]
             print(f"::notice title={s} {pos}::" + ", ".join(l))
