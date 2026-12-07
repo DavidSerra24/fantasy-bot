@@ -151,21 +151,33 @@ def ff_lineup(page, comp, slug, si_rows, alias):
     return {"team": None, "rows": out, "src": who[0], "n_si": n_si, "updated": (got[0] or {}).get("fecha_actualizacion")}
 
 
+def wait_field(page, ms=2000):
+    """(7/12) Predicted11 carrega l'onze desat més tard que abans: s'espera que hi hagi jugadors al camp o caselles
+    per triar (si no, el bot el trobava buit, no el buidava i després no trobava cap casella lliure)."""
+    page.wait_for_timeout(ms)
+    try:
+        page.wait_for_function("() => document.querySelectorAll('#campoAlineacion .player-on-field').length > 0 || "
+                               "document.querySelectorAll('.choose-slot-btn[data-slot]').length > 0", timeout=20000)
+    except Exception:
+        pass
+    page.wait_for_timeout(1500)
+
+
 def fill_team(page, comp, slug, entry, prev):
     page.goto(f"{BASE}{comp}/equipo/{slug}", wait_until="domcontentloaded")
-    page.wait_for_timeout(2000)
+    wait_field(page)
     inject(page, "p11")
     golov = CFG["goleador_override"].get(f"{comp}/{slug}")
     res = page.evaluate("([e,p,g]) => __p11.runTeam(e,p,g)", [entry, prev, golov])
     # Comprovació: recarregar i mirar què s'ha desat.
     page.goto(f"{BASE}{comp}/equipo/{slug}", wait_until="domcontentloaded")
-    page.wait_for_timeout(2500)
+    wait_field(page, 2500)
     inject(page, "p11")
     st = page.evaluate("() => __p11.state()")
     if st["tactic"] == "Manual":
         page.evaluate("(f) => __p11.fixTactic(f)", res.get("formation"))
         page.goto(f"{BASE}{comp}/equipo/{slug}", wait_until="domcontentloaded")
-        page.wait_for_timeout(2500)
+        wait_field(page, 2500)
         inject(page, "p11")
         st = page.evaluate("() => __p11.state()")
     res["check"] = st
