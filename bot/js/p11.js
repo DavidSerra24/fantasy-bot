@@ -64,7 +64,9 @@ window.__p11 = (function () {
       const p = flat[k]; const btn = document.querySelector('.choose-slot-btn[data-slot="' + order[k] + '"]');
       if (!btn) { log.unmatched.push(p.name + ' (no slot)'); continue; }
       btn.click(); await sleep(700);
-      const list = items(); let m = match(p.name, list, used, posFor(k, sizes));
+      // (7/12) Yáñez, Escandell i Fraga «no trobats» amb el mateix nom a Predicted11: la llista encara no havia carregat
+      let list = items(), m = match(p.name, list, used, posFor(k, sizes));
+      for (let t = 0; t < 4 && !(m.x && m.s >= 75) && !m.amb; t++) { await sleep(800); list = items(); m = match(p.name, list, used, posFor(k, sizes)); }
       // nom semblant però no idèntic (decisió del David, 4/11): no es posa fins que el David el confirmi (/p11 A = B)
       let doubtful = null;
       if (m.x && m.s < 75) { log.doubt.push(p.name + '=' + m.x.nombre); doubtful = m; m = { none: true }; }
