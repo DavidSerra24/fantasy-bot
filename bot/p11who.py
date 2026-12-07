@@ -14,7 +14,7 @@ with sync_playwright() as p:
     save_session(ctx, "predicted11")
     for s in slugs:
         pg.goto(f"{BASE}{comp}/equipo/{s}", wait_until="domcontentloaded")
-        pg.wait_for_timeout(2500)
+        pg.wait_for_timeout(8000)
         its = pg.evaluate("() => [...document.querySelectorAll('#playerList .player-item')].map(e => [e.dataset.posicion, e.dataset.nombre, e.dataset.nombrecorto])")
         on = pg.evaluate("() => [...document.querySelectorAll('#campoAlineacion .player-on-field')].filter(e=>e.offsetParent!==null).map(e => e.dataset.id+' '+e.style.left+','+e.style.top+' '+e.style.transform)")
         print(f"::notice title={s} camp::tàctica {pg.evaluate('() => document.getElementById(\'tacticaSelector\')?.value')} · " + " | ".join(on))
@@ -25,6 +25,7 @@ with sync_playwright() as p:
               o.push('on '+[...document.querySelectorAll('#campoAlineacion .player-on-field')].filter(e=>e.offsetParent!==null).length+' slots '+document.querySelectorAll('.choose-slot-btn[data-slot]').length);
               return o.join(' | ') }""")
             print(f"::notice title={s} reset::" + r)
+        print(f"::notice title={s} jornada::" + pg.evaluate("() => JSON.stringify({act: window.jornadasActivas, jj: window.juegosJornadas, j: document.getElementById('jornada')?.value, dis: document.getElementById('tacticaSelector')?.tomselect?.isDisabled, tacHidden: document.querySelector('.tactica-selector-tom')?.className, user: window.API_USER_ID ? 'si' : 'no'}).slice(0,900)"))
         if "--tac" in sys.argv:
             pg.evaluate("() => document.getElementById('tacticaSelector').tomselect.setValue('4-4-2')")
             pg.wait_for_timeout(2500)
