@@ -25,6 +25,8 @@ L'usuari és el David (DavidSerra24). Parla en **català**: respon-li sempre en 
 ## Predicted11
 - Lligues: LaLiga, LaLiga 2, Premier, Serie A i Champions. Copiar l'onze de SorareInside i triar una tàctica que encaixi (4-4-2, 4-2-3-1, 4-3-3, 5-4-1, 5-3-2, 4-4-2 rombe).
 - **Tanca 2 hores abans del primer partit** de la jornada.
+- **Posicions al camp** (7/12): Predicted11 desa la cantonada del botó de la casella, no el centre (amb la finestra de 700 px del bot, els jugadors quedaven desplaçats, p. ex. 46-85 en lloc de 50-87). El bot reescriu la petició de desar (`/respuestas/set/p11/…/POS/x-y`) amb les coordenades de la tàctica (`window.tacticasData`) i refà els equips amb jugadors fora de lloc (`state().off`).
+- **Equips bloquejats** (7/12, jornada només de partits aplaçats): els equips que no hi juguen tenen el selector de tàctica `locked`; el bot se'ls salta (🔒) en lloc d'avisar «no trobo el porter». L'onze desat es carrega tard: abans d'omplir s'espera que hi hagi jugadors o caselles (`wait_field`).
 - Si, en recarregar la pàgina, la tàctica surt com a "Manual", tornar a seleccionar la tàctica perquè es desi bé.
 - Emoticones:
   - **Goleador**: el jugador amb més gols (vista DA). Si n'hi ha dos d'empatats, el de més PS és Recomendable i l'altre Goleador. Si ningú té gols, el davanter centre.
