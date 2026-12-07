@@ -25,12 +25,15 @@ with sync_playwright() as p:
               o.push('on '+[...document.querySelectorAll('#campoAlineacion .player-on-field')].filter(e=>e.offsetParent!==null).length+' slots '+document.querySelectorAll('.choose-slot-btn[data-slot]').length);
               return o.join(' | ') }""")
             print(f"::notice title={s} reset::" + r)
+        if "--tac" in sys.argv:
+            pg.evaluate("() => document.getElementById('tacticaSelector').tomselect.setValue('4-4-2')")
+            pg.wait_for_timeout(2500)
         sl = pg.evaluate("() => [...document.querySelectorAll('.choose-slot-btn[data-slot]')].map(b => b.dataset.slot+'@'+b.style.left+','+b.style.top)")
         print(f"::notice title={s} slots::" + " ".join(sl))
         if sl:
-            pg.evaluate("() => document.querySelector('.choose-slot-btn[data-slot]').click()")
+            pg.evaluate("() => [...document.querySelectorAll('.choose-slot-btn[data-slot]')].sort((a,b)=>parseFloat(b.style.top)-parseFloat(a.style.top))[0].click()")
             pg.wait_for_timeout(3000)
-            r = pg.evaluate("() => { const its=[...document.querySelectorAll('#playerList .player-item')]; return its.length+' items; visibles '+its.filter(e=>e.offsetParent!==null).length+'; pos '+[...new Set(its.map(e=>e.dataset.posicion))].join('/')+'; sel '+(document.getElementById('playerSelector')?.className||'-')+' '+(document.getElementById('playerSelector')?.innerText||'').slice(0,300).replace(/\\s+/g,' ') }")
+            r = pg.evaluate("() => { const its=[...document.querySelectorAll('#playerList .player-item')]; return its.length+' items: '+its.filter(e=>e.offsetParent!==null).slice(0,8).map(e=>e.dataset.nombre+'/'+e.dataset.posicion).join(', ')+'; visibles '+its.filter(e=>e.offsetParent!==null).length+'; pos '+[...new Set(its.map(e=>e.dataset.posicion))].join('/')+'; sel '+(document.getElementById('playerSelector')?.className||'-')+' '+(document.getElementById('playerSelector')?.innerText||'').slice(0,300).replace(/\\s+/g,' ') }")
             print(f"::notice title={s} clic::" + r)
         for pos in ("Portero", "Defensa", "Mediocampista", "Delantero"):
             l = [f"{n}" + (f" ({c})" if c and c != n else "") for q, n, c in its if q == pos]
