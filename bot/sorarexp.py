@@ -65,7 +65,10 @@ def run(go=False, kinds=("UPCOMING",)):
     bal = {b["currency"].replace("_XP", "").lower(): b["amount"] for b in gql(Q_BAL, token=tk)["currentUser"]["inGameCurrencyBalances"]}
     start = dict(bal)
     done, rep, seen = [], [], set()
-    for name, cs in lineups(tk, kinds):
+    lus = lineups(tk, kinds)
+    if not go:
+        print("::notice title=xp alineacions::" + " | ".join(f"{n}: " + ", ".join(f"{c['anyPlayer']['displayName']} {c.get('rarityTyped')} n{c.get('grade')} {c.get('xp')}/{c.get('xpNeededForNextGrade')} {c.get('nextLevelUpAvailableAt') or ''}" for c in cs) for n, cs in lus)[:6000])
+    for name, cs in lus:
         cands = []
         for c in cs:
             if c["slug"] in seen:
