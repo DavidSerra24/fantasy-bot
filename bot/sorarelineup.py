@@ -237,7 +237,10 @@ def fit_bonus(pick, pool, slots, cap, avg, hard):
         for c in pool:
             if c["player"] in used or c["player"] in extra_used or not fits(c, slots[k]):
                 continue
-            if any(faces(c, o) for j, o in enumerate(cur_pick) if j != k):
+            # (8/12) si l'alineació ja té rivals (norma relaxada), el canvi no pot afegir-ne cap de nou, però sí
+            # mantenir els que tenia el jugador que surt (abans no hi havia cap candidat: All Star Rare a 376/370)
+            nf = sum(faces(c, o) for j, o in enumerate(cur_pick) if j != k)
+            if nf and nf > sum(faces(cur_pick[k], o) for j, o in enumerate(cur_pick) if j != k):
                 continue
             yield c
 
