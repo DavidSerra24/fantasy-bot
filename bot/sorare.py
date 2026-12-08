@@ -285,6 +285,8 @@ if __name__ == "__main__":
          "probe16": lambda: __import__("bot.sorareprobe16"),
          "probe17": lambda: __import__("bot.sorareprobe17"),
          "probe18": lambda: __import__("bot.sorareprobe18"),
+         "xp": lambda: __import__("bot.sorarexp", fromlist=["run"]).run(go=False),
+         "xpgo": lambda: __import__("bot.sorarexp", fromlist=["run"]).run(go=True),
          "fsetsim": lambda: __import__("bot.fsetsim", fromlist=["run"]).run(),
          "gironalist": lambda: __import__("bot.gironalist"),
          "gironanow": lambda: __import__("bot.gironanow"),

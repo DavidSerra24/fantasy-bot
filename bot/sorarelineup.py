@@ -1558,6 +1558,12 @@ def run(mode="dry", live=False):
         rep.append("⏸️ L'impacte previst encara no s'ha publicat: no envio res.")
     elif not dry:
         sync(fx, plan, rep, only={l["slug"] for l in lbs} if live else None, live=live)
+        if mode == "final" and not live:  # (8/12) pujar de nivell les cartes de les alineacions amb l'XP de la reserva
+            try:
+                from bot import sorarexp
+                rep.extend(sorarexp.run(go=True))
+            except Exception as e:
+                rep.append(f"⚠️ XP: {type(e).__name__}: {str(e)[:150]}")
     if live:  # sense Arenes ni porters: només les alineacions d'aquestes competicions
         print("::notice title=sorare::" + " ¶ ".join(rep + LOG)[:60000])
         _send_rep(rep, cards_img)
