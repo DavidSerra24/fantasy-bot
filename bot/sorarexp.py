@@ -31,7 +31,7 @@ def _prio(slug):
     return next((i for i, k in enumerate(ORDER) if k in s), len(ORDER))
 
 
-def lineups(tk):
+def lineups(tk, kinds=("UPCOMING",)):
     """Llista d'alineacions (nom, [cartes]) de millor a pitjor."""
     out = []
     try:
@@ -44,7 +44,7 @@ def lineups(tk):
     except Exception as e:
         print(f"::warning title=xp::taulers Pro: {str(e)[:200]}")
     seen = set()
-    for kind in ("UPCOMING",):  # (la jornada en joc no: les alineacions ja estan tancades)
+    for kind in kinds:  # (la jornada en joc no: les alineacions ja estan tancades; LIVE només per provar)
         try:
             fx = gql(Q_FIX % (kind, XPF), token=tk)["so5"]["so5Fixture"]
         except Exception:
@@ -59,13 +59,13 @@ def lineups(tk):
     return out
 
 
-def run(go=False):
+def run(go=False, kinds=("UPCOMING",)):
     tk = token()
     now = dt.datetime.now(dt.timezone.utc)
     bal = {b["currency"].replace("_XP", "").lower(): b["amount"] for b in gql(Q_BAL, token=tk)["currentUser"]["inGameCurrencyBalances"]}
     start = dict(bal)
     done, rep, seen = [], [], set()
-    for name, cs in lineups(tk):
+    for name, cs in lineups(tk, kinds):
         cands = []
         for c in cs:
             if c["slug"] in seen:
@@ -102,7 +102,7 @@ def run(go=False):
 
 
 if __name__ == "__main__":
-    out = run(go="--go" in sys.argv)
+    out = run(go="--go" in sys.argv, kinds=("LIVE",) if "--live" in sys.argv else ("UPCOMING",))
     if "--tg" in sys.argv and out:
         from bot.notify import telegram
         telegram("\n".join(out))
