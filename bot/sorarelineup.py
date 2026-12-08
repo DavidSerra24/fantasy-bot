@@ -818,6 +818,8 @@ def wait_yes(since, until):
 # (titulars confirmats; si el del primer partit no és titular, es canvia). Les ja enviades no es toquen.
 ARSTATE = "sorare_arenas.json"
 ARENA_RAR = ("limited", "rare", "super_rare", "unique")  # a l'Arena Limited hi van també rareses superiors (el David, 4/11)
+# (8/12) i a les Rare, també Super Rare i Unique (Rrahmani Super Rare no entrava a l'All Star Rare, que va quedar a 376/370)
+RARE_UP = ("rare", "super_rare", "unique")
 
 
 def _when(q):
@@ -1312,7 +1314,7 @@ def run(mode="dry", live=False):
             allstar = name == "All Star"
             # (17/11) a les competicions Limited també hi poden anar cartes de raresa superior (com a les Arenes);
             # una carta ja posada en una altra alineació no es repeteix
-            rar_ok = ARENA_RAR if rarity == "limited" else None
+            rar_ok = ARENA_RAR if rarity == "limited" else RARE_UP if rarity == "rare" else None
             taken_c = {q["card"] for _, p_, _ in plan for q in p_}
             keep_ = GAZZA_KEEP
             if rarity == "rare" and allstar and girona_rare_allstar:  # (21/11) amb el Girona a All Star Rare, també el Gazzaniga Rare
@@ -1485,7 +1487,7 @@ def run(mode="dry", live=False):
             r_ = (lb_["mainRarityType"] or "").lower()
             inpl = {q["player"] for l2, p2, _ in plan if (l2["mainRarityType"] or "").lower() == r_ for q in p2}
             incard = {q["card"] for _, p2, _ in plan for q in p2}
-            free = [q for q in cards(lb_, rarities=(ARENA_RAR if r_ == "limited" else None), skip=incard)
+            free = [q for q in cards(lb_, rarities=(ARENA_RAR if r_ == "limited" else RARE_UP if r_ == "rare" else None), skip=incard)
                     if q["player"] not in inpl and not q.get("girona") and not q.get("gazza")]
             b0_ = bonus_bad(pick_, CAP, "avg", False)
             best_ = None
@@ -1536,7 +1538,7 @@ def run(mode="dry", live=False):
                 continue
             seen_.add(r_)
             inplan = {q["player"] for l2, p2, _ in plan if (l2["mainRarityType"] or "").lower() == r_ for q in p2}
-            left = [q for q in cards(lb_, rarities=(ARENA_RAR if r_ == "limited" else None)) if q["player"] not in inplan]
+            left = [q for q in cards(lb_, rarities=(ARENA_RAR if r_ == "limited" else RARE_UP if r_ == "rare" else None)) if q["player"] not in inplan]
             print(f"::notice title=sobrants {r_}::{len(left)} jugadors ≥80% sense alineació: "
                   + ", ".join(f"{q['name']} ({q['pos'][:3]}, {q['club']}{', Girona' if q.get('girona') else ''}{', Gazzaniga' if q.get('gazza') else ''}, {q['avg']:.0f})" for q in left))
     except Exception as e:
