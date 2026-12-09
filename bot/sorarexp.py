@@ -2,7 +2,7 @@
 
 - Quan: a la revisió final (40 min abans del tancament, les alineacions ja estan fetes).
 - Quines: les del tauler Pro, les In Season i les Classic (no les Arenes).
-- Ordre: de la millor alineació a la pitjor (Pro → In Season → U23 → Champion → European Contenders → All Star, i dins
+- Ordre: de la millor alineació a la pitjor (Pro → In Season → especials europees → U23 → Champion → All Star, i dins
   de cada competició l'ordre de les alineacions, #1 primer) i, dins de cada alineació, de la carta que necessita menys
   XP per pujar de nivell a la que en necessita més. Es fa servir tota la reserva que es pugui (cada raresa té la seva).
 - Un nivell per carta i passada: després de pujar, Sorare hi posa un temps d'espera (`nextLevelUpAvailableAt`).
@@ -22,7 +22,7 @@ Q_BOARDS = """query { currentUser { boards(mode: CAREER, sport: FOOTBALL) { titl
 Q_BAL = """query { currentUser { inGameCurrencyBalances(sport: FOOTBALL, inGameCurrencies: [LIMITED_XP, RARE_XP, SUPER_RARE_XP, UNIQUE_XP]) { amount currency } } }"""
 LEVEL = """mutation($input: levelUpCardWithXpCurrencyInput!) { levelUpCardWithXpCurrency(input: $input) {
   card { slug grade } errors { message code } } }"""
-ORDER = ["under", "champion", "contender", "all-star", "all_star"]  # prioritat de competicions (com les alineacions)
+ORDER = ["european-champions", "european-contenders", "under", "champion", "all-star", "all_star"]  # prioritat de competicions (com les alineacions)
 MAXG = 10
 
 

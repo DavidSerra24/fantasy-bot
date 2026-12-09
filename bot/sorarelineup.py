@@ -23,7 +23,10 @@ from bot.sorare import gql, token
 GRADE = {"A": 5, "B": 4, "C": 3, "D": 2, "E": 1, "F": 0}
 # (24/11) European Contenders (especial de setmana europea, tanca dijous) abans d'All Star: «Contender prioritat abans que
 # All Star, quan es quedi sense jugadors 80-90 passa a All Star» (el David)
-COMPS = [("U23", "under_twenty_one"), ("Champion", "seasonal-champions"), ("Europa", "special-weekly-european-contenders"),
+# (9/12) setmanes europees: primer les especials de Champions i d'Europa League / Conference (el David: «que intenti fer
+# primer les especials», s'havia fet l'All Star); si no surt cap alineació (p. ex. sense porter), es passa a la següent
+COMPS = [("Champions", "special-weekly-european-champions"), ("Europa", "special-weekly-european-contenders"),
+         ("U23", "under_twenty_one"), ("Champion", "seasonal-champions"),
          ("All Star", "seasonal-all_star-all_seasons_all_star_")]
 CAP = 370  # bonificació Classic: suma de mitjanes L10 jugades ≤ 370
 ARENA_CAP = 260  # Arena Beginner: límit obligatori de la suma de mitjanes
@@ -78,7 +81,7 @@ GAZZA_KEEP = 2  # Gazzaniga Limited reservats per a l'Arena manual del David (0 
 
 def classic(l):
     """Competició Classic de 7 jugadors; les especials European Contenders tenen com a format el nom de la raresa (24/11)."""
-    return l["format"]["title"] == "Classic" or "european-contenders" in (l.get("slug") or "")
+    return l["format"]["title"] == "Classic" or any(k in (l.get("slug") or "") for k in ("european-contenders", "european-champions"))
 
 
 FORCE = []  # noms (minúscules) forçats per jornada: config/sorare_gw.json «force»
