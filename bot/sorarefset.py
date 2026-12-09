@@ -232,14 +232,16 @@ def fill(cands, slots, taken, dups=None, used=None):
     return None
 
 
-def fill_tiers(cands, slots, taken, dups=None, used=None):
+def fill_tiers(cands, slots, taken, dups=None, used=None, deep=False):
     """(2/12, des del 8/12) com `fill`, però si amb els del 80–90% (o titulars) no surt l'alineació, es torna a provar
     afegint els del 70%, després 60%, 50% i 40% (el David: «si s'acaben els 80-90% continuar amb els 70% etc.»); per a
     cada franja, primer sense rivals. Un jugador que ja se sap que no és a l'onze oficial no entra mai. Repetir un
     jugador amb una altra carta només al final, si no hi ha cap altra opció."""
     snap = set(taken)
     base_ok = {q["slug"] for q in cands if q["ok"]}
-    for thr in (80, 70, 60, 50, 40):
+    # (9/12) tauler d'equip: si ni amb el 40% no surt (sense porter amb previsió de jugar), es baixa fins a qualsevol %
+    # (el David: «no tinc porter titular… vull que l'alineació d'equip la faci igual»)
+    for thr in (80, 70, 60, 50, 40) + ((30, 20, 10, 0) if deep else ()):
         # (3/12, error: alineació 2 amb Kim, Denis Suárez i Luis Díaz del 70% quan n'hi havia del 80–90%) els de franja
         # baixa només omplen el que falta: a la llista van després de tots els del 80–90% o titulars (de més a menys %)
         cs = cands if thr == 80 else sorted(
@@ -254,10 +256,10 @@ def fill_tiers(cands, slots, taken, dups=None, used=None):
     return fill(cands, slots, taken, dups, used)
 
 
-def pct_tiers(step_id):
-    """% de titular de les franges baixes (filtre del banc): {jugador: 70|60|50|40}."""
+def pct_tiers(step_id, deep=False):
+    """% de titular de les franges baixes (filtre del banc): {jugador: 70|60|50|40} (i 30|20|10 al tauler d'equip)."""
     out = {}
-    for lo in (7000, 6000, 5000, 4000):
+    for lo in (7000, 6000, 5000, 4000) + ((3000, 2000, 1000) if deep else ()):
         try:
             for n in bench(step_id, {"starterOddsBasisPointsRange": {"min": lo}, "includeUsed": True}):
                 out.setdefault(n["anyPlayer"]["slug"], lo // 100)
@@ -442,7 +444,7 @@ def run(dry=False, focus=None):
             newm = like_squad(min(q["date"] for q in cands))
             if newm:
                 cands.sort(key=lambda q: (GRADE.get(q["grade"], 6), -q["proj"] * q.get("bonus", 1), -q["avg"]))
-                low = pct_tiers(st["id"])
+                low = pct_tiers(st["id"], deep=mode == "SQUAD")
                 for q in cands:
                     if not q.get("pct"):
                         q["pct"] = low.get(q["slug"])
@@ -465,7 +467,7 @@ def run(dry=False, focus=None):
         # cartes es queden a la mateixa alineació de Sorare; si no, es mourien cartes d'una a l'altra i xocarien)
         picks = []
         for _ in range(len(open_) + n_new):
-            p_ = (fill_tiers if newm else fill)(cands, slots, taken, dups, used_now | {q["card"] for q in cands if q["slug"] in taken})
+            p_ = ((lambda *a: fill_tiers(*a, deep=mode == "SQUAD")) if newm else fill)(cands, slots, taken, dups, used_now | {q["card"] for q in cands if q["slug"] in taken})
             if not p_:
                 break
             picks.append(p_)
