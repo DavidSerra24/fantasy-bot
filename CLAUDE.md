@@ -34,6 +34,7 @@ L'usuari és el David (DavidSerra24). Parla en **català**: respon-li sempre en 
   - **No recomendable**: el de menys PS. Desempat: menys %, després més suplents.
 - Correccions de noms: Córdoba: Rubén Alves → Rubén González. Sabadell: Urri → Albert Orriols.
 - Si un jugador de SorareInside no surt a Predicted11, es posa el seu suplent (el més probable segons SorareInside) perquè l'onze quedi complet, **i** el bot avisa per Telegram («❓ no trobo a Predicted11 i hi he posat el suplent…») perquè el David digui com es diu i s'afegeixi l'equivalència a `config/predicted11.json` (decisió del David, 28/10).
+- **No trobats amb botons** (10/12, Matabuena = «Mata», que el David havia de respondre escrivint): si un jugador no surt a Predicted11, el bot busca a la mateixa posició de l'equip noms amb algun mot que comenci igual (fins a 3) i els pregunta amb botons «✅ A = B» / «❌ No» (`CANDS:`).
 - **Noms dubtosos** (decisió del David, 4/11): un jugador només es posa si el nom de Predicted11 encaixa bé (puntuació ≥75 de `match`: idèntic, tots els mots, inicial + cognom…). Si només s'assembla, no es posa (es posa el suplent si encaixa bé) i el bot pregunta «❓ «A» (SorareInside) és «B» a Predicted11?»; el David respon «/p11 A = B» (o «= no», i llavors va el suplent), desat a `state/p11_alias.json`.
 - Sense excepcions de Goleador per equip: sempre la regla general (la de Vanat al Girona es va treure el 28/10).
 - Quiniela: quan el David envia resultats, posar-los a la Quiniela de la competició.

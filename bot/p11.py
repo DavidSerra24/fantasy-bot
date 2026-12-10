@@ -276,10 +276,10 @@ def run(comps, force=False, max_hours=30.0):
                     if c["n"] == 11 and c["icons"] != 3 and c["tactic"] != "Manual" and nops:
                         pending.append(slug)  # onze posat; falten punts projectats per a les icones
                         ok += 1
-                    un = re.search(r"UN:([^()]*?)(?: AMB:| SUBSTITUT:| DUBTE:| FORÇAT:| \(|$)", res.get("msg", ""))
-                    sub = re.search(r"SUBSTITUT:([^()]*?)(?: AMB:| UN:| DUBTE:| FORÇAT:| \(|$)", res.get("msg", ""))
-                    dub = re.search(r"DUBTE:([^()]*?)(?: AMB:| UN:| SUBSTITUT:| FORÇAT:| \(|$)", res.get("msg", ""))
-                    forced = re.search(r"FORÇAT:([^()]*?)(?: AMB:| UN:| SUBSTITUT:| DUBTE:| \(|$)", res.get("msg", ""))
+                    un = re.search(r"UN:([^()]*?)(?: AMB:| SUBSTITUT:| DUBTE:| FORÇAT:| CANDS:| \(|$)", res.get("msg", ""))
+                    sub = re.search(r"SUBSTITUT:([^()]*?)(?: AMB:| UN:| DUBTE:| FORÇAT:| CANDS:| \(|$)", res.get("msg", ""))
+                    dub = re.search(r"DUBTE:([^()]*?)(?: AMB:| UN:| SUBSTITUT:| FORÇAT:| CANDS:| \(|$)", res.get("msg", ""))
+                    forced = re.search(r"FORÇAT:([^()]*?)(?: AMB:| UN:| SUBSTITUT:| DUBTE:| CANDS:| \(|$)", res.get("msg", ""))
                     forced_si = {x.partition("→")[0] for x in (forced.group(1).strip().split("|") if forced else [])}
                     if dub:  # noms semblants no confirmats: no s'han posat (decisió del David, 4/11)
                         for pair in dub.group(1).strip().split("|"):
@@ -288,6 +288,12 @@ def run(comps, force=False, max_hours=30.0):
                                 done_ = "L'he posat igualment perquè no hi havia cap suplent segur (mai deixo l'onze amb menys d'11)" if a in forced_si else "No l'he posat"
                                 bad.append(f"{slug}: ❓ «{a}» (SorareInside) és «{b_}» a Predicted11? {done_}. Respon «/p11 {a} = {b_}» si és el mateix (o «= no»)")
                                 P11_ASK.append((a, b_))
+                    cands = re.search(r"CANDS:(.*)$", res.get("msg", ""))
+                    if cands:  # (10/12) botons amb els noms semblants de la mateixa posició (abans calia escriure «/p11 A = B»)
+                        for item in cands.group(1).strip().split("|"):
+                            a, _, cs = item.partition("=")
+                            for b_ in [x for x in cs.split("/") if x][:3]:
+                                P11_ASK.append((a.strip(), b_.strip()))
                     if sub:  # s'ha posat el suplent, però cal corregir el nom
                         bad.append(f"{slug}: ❓ no trobo a Predicted11 i hi he posat el suplent ({sub.group(1).strip()}) — digues-me com es diu allà i ho corregeixo")
                     if c["n"] != 11:  # (6/11, Como amb 10) que no passi desapercebut
