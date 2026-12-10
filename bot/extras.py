@@ -138,8 +138,10 @@ def orders(sidata, players):
     hot = sorted([p for p in starters if p["pj"] > 0], key=lambda p: -(p["amarillas"] / p["pj"]))
     return {
         "revulsivo": [{"n": p["name"], "team": None} for p in pick_revulsivo(players)],
-        "antagonista": [{"n": x.get("ff") or x["si"], "alt": x["si"], "team": x["team"], "gk": True} for x in low[:4]]
-                       + [{"n": p["name"], "team": None} for p in hot if not any(ff.name_score(p["name"], x["si"]) >= 80 for x in low)],
+        # (10/12) 2 porters + 1 jugador de camp: abans hi anaven els 4 porters primer i sempre quedaven 3 porters (el David)
+        "antagonista": [{"n": x.get("ff") or x["si"], "alt": x["si"], "team": x["team"], "gk": True} for x in low[:2]]
+                       + [{"n": p["name"], "team": None} for p in hot if not any(ff.name_score(p["name"], x["si"]) >= 80 for x in low)]
+                       + [{"n": x.get("ff") or x["si"], "alt": x["si"], "team": x["team"], "gk": True} for x in low[2:4]],
         "resiliencia": [{"n": x.get("ff") or x["si"], "alt": x["si"], "team": x["team"], "gk": True} for x in sorted(gks, key=lambda x: -x["ps"])],
     }
 

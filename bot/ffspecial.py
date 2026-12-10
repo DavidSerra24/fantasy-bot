@@ -288,6 +288,16 @@ def run(dry=False, final=False, only=None):
             cands = [c for c in ff.candidates(sidata, official) if c["team"] in teams]
             cands.sort(key=lambda c: (-c["ps"], c["idx"]))
             report.append(apply_pick(pg, card, label + f" ({' – '.join(teams)})", [dict(c, name=c["si"]) for c in cands], dry))
+            # (10/12) Getafe – Inter Escaldes: SorareInside només hi tenia un jugador del ≥80% (David Soria) i el joc va quedar
+            # amb 2 caselles buides; les que quedin s'omplen amb l'alineació probable de futbolfantasy.com
+            try:
+                pg.goto(f"{FF}/fantasy/activas", wait_until="domcontentloaded"); pg.wait_for_timeout(2500)
+                inject(pg, "ff")
+                cur = next((c for c in ff.cards(pg) if c["id"] == card["id"]), None)
+                if cur and cur["empty"] > 0 and (len(cands) < cur["empty"] + len(cur["ids"]) or dry):
+                    ff_fallback(pg, spg, card, ta, tb, dry, report, label + " · caselles que falten", deadline)
+            except Exception as e:
+                report.append(f"⚠️ {label}: no he pogut completar amb futbolfantasy.com ({type(e).__name__}: {str(e)[:100]})")
         b.close()
     for jid, tms in copa_jobs:
         try:
