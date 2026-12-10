@@ -284,20 +284,21 @@ def run(dry=False, final=False, only=None):
                 continue
             official, olog = {}, []
             if final:
-                official = ff.official_lineups(comp_slug, deadline, sidata, wait_until=deadline.astimezone(dt.timezone.utc) - dt.timedelta(minutes=20), log=olog)
+                official = ff.official_lineups(comp_slug, deadline, sidata, wait_until=dt.datetime.now(dt.timezone.utc), log=olog)  # (10/12) sense esperar: bloquejava la revisió final de l'Europa League
             cands = [c for c in ff.candidates(sidata, official) if c["team"] in teams]
             cands.sort(key=lambda c: (-c["ps"], c["idx"]))
-            report.append(apply_pick(pg, card, label + f" ({' – '.join(teams)})", [dict(c, name=c["si"]) for c in cands], dry))
-            # (10/12) Getafe – Inter Escaldes: SorareInside només hi tenia un jugador del ≥80% (David Soria) i el joc va quedar
-            # amb 2 caselles buides; les que quedin s'omplen amb l'alineació probable de futbolfantasy.com
-            try:
-                pg.goto(f"{FF}/fantasy/activas", wait_until="domcontentloaded"); pg.wait_for_timeout(2500)
-                inject(pg, "ff")
-                cur = next((c for c in ff.cards(pg) if c["id"] == card["id"]), None)
-                if cur and cur["empty"] > 0 and (len(cands) < cur["empty"] + len(cur["ids"]) or dry):
+            res_ = apply_pick(pg, card, label + f" ({' – '.join(teams)})", [dict(c, name=c["si"]) for c in cands], dry)
+            report.append(res_)
+            # (10/12) Getafe – Inter Escaldes: SorareInside només tenia Boselli i el joc va quedar amb 2 caselles buides;
+            # les que quedin s'omplen amb la pàgina del partit de futbolfantasy.com (onze oficial si ja hi és, si no el probable)
+            m_ = re.search(r"buides: (\d+)", res_ or "")
+            short = len(cands) < (card.get("empty", 0) + len(card.get("ids") or []))
+            print(f"::notice title=FF especials::{label}: {len(cands)} candidats de SorareInside, resultat «{(res_ or '')[:120]}»")
+            if (m_ and int(m_.group(1)) > 0) or short:
+                try:
                     ff_fallback(pg, spg, card, ta, tb, dry, report, label + " · caselles que falten", deadline)
-            except Exception as e:
-                report.append(f"⚠️ {label}: no he pogut completar amb futbolfantasy.com ({type(e).__name__}: {str(e)[:100]})")
+                except Exception as e:
+                    report.append(f"⚠️ {label}: no he pogut completar amb futbolfantasy.com ({type(e).__name__}: {str(e)[:100]})")
         b.close()
     for jid, tms in copa_jobs:
         try:
