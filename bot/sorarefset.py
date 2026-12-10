@@ -373,6 +373,7 @@ def run(dry=False, focus=None):
     now = dt.datetime.now(dt.timezone.utc)
     rep, games, ends = [], set(), set()
     cards_img = []
+    kick_slots = set()
     for mode in ("CAREER", "SQUAD"):
         label = f"⚽ Set · {'personal' if mode == 'CAREER' else 'equip'}"
         b = gql_step({"m": mode})["currentUser"]["setBoard"]
@@ -432,6 +433,8 @@ def run(dry=False, focus=None):
             rep.append(f"{label} ({b.get('title')}, nivell {st['level'] + 1}, objectiu {st['target']}, {len(locked)} en joc): totes en joc, res a revisar")
             continue
         cands = candidates(st["id"], now, used_cards, locked_players, squad=mode == "SQUAD")
+        if mode == "CAREER":  # (10/12) hores de partit dels candidats: comprovacions de nivell superat just abans
+            kick_slots |= {q["date"].astimezone(dt.timezone.utc).isoformat() for q in cands if q.get("ok")}
         # partits del mateix dia (decisió del David, 8/11): només els del primer dia amb partits (hora de Madrid); les
         # alineacions que no es puguin completar aquell dia es fan l'endemà
         newm = False
@@ -598,6 +601,7 @@ def run(dry=False, focus=None):
     st_ = load_json("sorare_fset.json", {})
     st_["games"] = sorted(g for g in games if D(g) > now)
     st_["spans"] = sorted(list(g) for g in ends if D(g[1]) > now - dt.timedelta(hours=4))
+    st_["slots"] = sorted(set(g for g in st_.get("slots", []) if D(g) > now) | {g for g in kick_slots if D(g) > now})[:30]
     st_.pop("ends", None)
     if not dry:
         save_json("sorare_fset.json", st_)

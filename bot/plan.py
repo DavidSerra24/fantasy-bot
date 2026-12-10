@@ -345,11 +345,23 @@ def plan(now=None, done=None, fast_only=False):
     # personal fins a 3 h 30 després de l'inici de l'últim. Fora d'aquí no (la passada de cada hora també ho fa).
     spans = [(dt.datetime.fromisoformat(f.replace("Z", "+00:00")), dt.datetime.fromisoformat(l.replace("Z", "+00:00")))
              for f, l in load_json("sorare_fset.json", {}).get("spans", [])]
-    for i in range(10):
-        T = now.replace(minute=(now.minute // 10) * 10, second=0, microsecond=0) + dt.timedelta(minutes=10 * i + 2)
+    # (10/12, el David: «estaria bé que arribés a temps») cada 5 min (abans 10) i, abans de cada hora de partits amb
+    # candidats del tauler personal, també 12, 6 i 3 min abans: si el nivell es pot reclamar, alineacions noves a temps
+    for i in range(20):
+        T = now.replace(minute=(now.minute // 5) * 5, second=0, microsecond=0) + dt.timedelta(minutes=5 * i + 2)
         k = f"sorarefclaim:{T.isoformat()}"
-        if any(F + dt.timedelta(minutes=105) <= T <= L + dt.timedelta(minutes=210) for F, L in spans) and due(k, T, T + dt.timedelta(minutes=9)):
-            add(k, T, "sorarefclaim", T.isoformat(), T + dt.timedelta(minutes=9))
+        if any(F + dt.timedelta(minutes=105) <= T <= L + dt.timedelta(minutes=210) for F, L in spans) and due(k, T, T + dt.timedelta(minutes=4)):
+            add(k, T, "sorarefclaim", T.isoformat(), T + dt.timedelta(minutes=4))
+    if spans:
+        for g in load_json("sorare_fset.json", {}).get("slots", []):
+            G = dt.datetime.fromisoformat(g.replace("Z", "+00:00"))
+            if not any(F <= G <= L + dt.timedelta(minutes=210) for F, L in spans):
+                continue  # només mentre hi ha alineacions en joc (si no, no hi ha cap nivell a punt de superar-se)
+            for mins in (12, 6, 3):
+                T = G - dt.timedelta(minutes=mins)
+                k = f"sorarefclaim:pre:{g}:{mins}"
+                if due(k, T, G - dt.timedelta(minutes=1)):
+                    add(k, T, "sorarefclaim", T.isoformat(), G - dt.timedelta(minutes=1))
     # (5/12, el David) tauler del Set perdut després dels partits: no es reinicia fins a les 8:00; mentrestant, una
     # comprovació cada hora (:02) per si les puntuacions es revisen i es pot reclamar, i una a l'hora de reiniciar
     for key, rel in (load_json("set_hold.json", {}) or {}).items():
