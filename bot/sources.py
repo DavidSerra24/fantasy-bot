@@ -144,6 +144,12 @@ def assign(players, entries, field="src"):
         if cand and len(norm(n)) == 1 and norm(n)[0] == (norm(p["name"]) or [""])[-1] \
                 and sum(1 for e in pool if norm(e["name"])[-1:] == norm(n)) == 1:
             conf = conf or n
+        # (11/12, Mateu Morey = «Mateu Morey Bauza» a SorareInside) el nom del Mister (2 mots o més) és el començament del de
+        # la font, i a l'equip no n'hi ha cap altre que comenci igual: és ell (el segon cognom no hi és)
+        mt = norm(p["name"])
+        if cand and len(mt) >= 2 and norm(n)[:len(mt)] == mt \
+                and sum(1 for e in pool if norm(e["name"])[:len(mt)] == mt and e["name"] != n) == 0:
+            conf = conf or n
         if cand and not same_name(p["name"], n) and not (conf or byid):
             p["doubt"] = n
             cand = []
