@@ -126,7 +126,7 @@ def run(comp, text="", remind=None):
                 pg.goto(ou, wait_until="domcontentloaded")
                 pg.wait_for_timeout(2500)
                 inject(pg, "p11")
-                lg = pg.evaluate("(p) => __p11.quiniela(p)", left)
+                lg = pg.evaluate("(p) => __p11.quiniela(p, false, true)", left)  # (11/12) estricte: els dos equips
                 ok_ = [x for x in lg if not x.startswith("NOMATCH")]
                 if ok_:
                     pg.wait_for_timeout(5000)

@@ -155,7 +155,7 @@ window.__p11 = (function () {
   // Si en recarregar surt "Manual", tornar a posar la tàctica.
   async function fixTactic(f) { const sel = document.getElementById('tacticaSelector'); const before = sel.value; if (before === 'Manual' && f) { sel.tomselect.setValue(f); await sleep(3500); } return before + '->' + sel.value; }
   // Quiniela: picks = [[local, visitant, gols_local, gols_visitant], ...]. Clics sense esperes (molt més ràpid).
-  function quiniela(picks, dry) {
+  function quiniela(picks, dry, strict) {
     const n2 = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const STOP = new Set(['fc', 'cf', 'ac', 'sc', 'afc', 'cd', 'ud', 'rc', 'ss', 'us', 'calcio', 'club', 'de', 'real', 'r', 'sd', 'ad', 'the']);
     const toks = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w));
@@ -171,7 +171,11 @@ window.__p11 = (function () {
       if (!bx) { let best = 0; for (const x of boxes) { const sc = Math.min(tsc(h, x.lt), tsc(a, x.vt)); if (sc > best) { best = sc; bx = x; } } }
       // si un dels dos noms no s'assembla gens («Club Brugge» = «Brujas»), n'hi ha prou amb l'altre si només hi ha un partit possible
       if (dry) { if (bx) log.push('OK'); continue; } // (11/12) només comptar (triar la competició d'una taula sense capçalera)
-      if (!bx) { const one = boxes.filter(x => x.l === H || x.v === A || (H.length >= 3 && x.l.includes(H)) || (A.length >= 3 && x.v.includes(A))); if (one.length === 1) bx = one[0]; }
+      // (11/12) només si l'altre equip no juga cap altre partit de la quiniela (error: «Elche - Sevilla» → Elche - Deportivo,
+      // «Málaga - Barcelona» → Villarreal - Barcelona) i mai a les quinieles d'una altra competició (strict)
+      if (!bx && !strict) { const one = boxes.filter(x => x.l === H || x.v === A || (H.length >= 3 && x.l.includes(H)) || (A.length >= 3 && x.v.includes(A)));
+        if (one.length === 1) { const x = one[0]; const other = (x.l === H || (H.length >= 3 && x.l.includes(H))) ? a : h;
+          if (!boxes.some(y => y !== x && (tsc(other, y.lt) > 0 || tsc(other, y.vt) > 0))) bx = x; } }
       if (!bx) { log.push('NOMATCH ' + h + '-' + a); continue; }
       const st = [...bx.b.querySelectorAll('.stepper-container')];
       for (const [c, t] of [[st[0], gh], [st[1], ga]]) { const inp = c.querySelector('input'); const btn = s => [...c.querySelectorAll('.stepper-btn')].find(b => b.textContent.trim() === s);
