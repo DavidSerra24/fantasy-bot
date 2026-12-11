@@ -155,7 +155,7 @@ window.__p11 = (function () {
   // Si en recarregar surt "Manual", tornar a posar la tàctica.
   async function fixTactic(f) { const sel = document.getElementById('tacticaSelector'); const before = sel.value; if (before === 'Manual' && f) { sel.tomselect.setValue(f); await sleep(3500); } return before + '->' + sel.value; }
   // Quiniela: picks = [[local, visitant, gols_local, gols_visitant], ...]. Clics sense esperes (molt més ràpid).
-  function quiniela(picks) {
+  function quiniela(picks, dry) {
     const n2 = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const STOP = new Set(['fc', 'cf', 'ac', 'sc', 'afc', 'cd', 'ud', 'rc', 'ss', 'us', 'calcio', 'club', 'de', 'real', 'r', 'sd', 'ad', 'the']);
     const toks = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w));
@@ -170,6 +170,7 @@ window.__p11 = (function () {
       let bx = boxes.find(x => (x.l.includes(H) || H.includes(x.l)) && (x.v.includes(A) || A.includes(x.v)));
       if (!bx) { let best = 0; for (const x of boxes) { const sc = Math.min(tsc(h, x.lt), tsc(a, x.vt)); if (sc > best) { best = sc; bx = x; } } }
       // si un dels dos noms no s'assembla gens («Club Brugge» = «Brujas»), n'hi ha prou amb l'altre si només hi ha un partit possible
+      if (dry) { if (bx) log.push('OK'); continue; } // (11/12) només comptar (triar la competició d'una taula sense capçalera)
       if (!bx) { const one = boxes.filter(x => x.l === H || x.v === A || (H.length >= 3 && x.l.includes(H)) || (A.length >= 3 && x.v.includes(A))); if (one.length === 1) bx = one[0]; }
       if (!bx) { log.push('NOMATCH ' + h + '-' + a); continue; }
       const st = [...bx.b.querySelectorAll('.stepper-container')];

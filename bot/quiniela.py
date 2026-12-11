@@ -90,6 +90,19 @@ def run(comp, text="", remind=None):
         pg = ctx.new_page()
         login_predicted11(pg)
         save_session(ctx, "predicted11")
+        if comp == "auto":  # (11/12) taula sense capçalera: la competició on encaixen més partits
+            best = (0, None)
+            for oc in ("laliga", "laliga2", "premier-league", "serie-a", "champions"):
+                try:
+                    pg.goto(f"{BASE}{oc}/quiniela", wait_until="domcontentloaded"); pg.wait_for_timeout(2500)
+                    inject(pg, "p11")
+                    n = len(pg.evaluate("(p) => __p11.quiniela(p, true)", picks))
+                except Exception:
+                    n = 0
+                if n > best[0]:
+                    best = (n, oc)
+            print(f"::notice title=quiniela::taula sense capçalera → {best[1]} ({best[0]}/{len(picks)} partits)")
+            comp = best[1] or "laliga"
         url = f"{BASE}{comp}/quiniela"
         pg.goto(url, wait_until="domcontentloaded")
         pg.wait_for_timeout(2500)
@@ -146,6 +159,7 @@ def run(comp, text="", remind=None):
     print(msg)
     print("::notice title=q::" + " | ".join(lines))
     telegram(msg)
+    return comp
 
 
 def main():

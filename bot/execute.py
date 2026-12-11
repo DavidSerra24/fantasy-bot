@@ -82,9 +82,9 @@ def run_action(a):
             quiniela.run(a["comp"], remind=a.get("text", ""))
         elif a["do"] == "quiniela":
             from bot import quiniela, misterpool
-            quiniela.run(a["comp"], a.get("text", ""))
-            if a["comp"] in misterpool.POOLS:  # mateixos resultats a la quiniela del Mister (1 X 2)
-                lines = misterpool.run(a["comp"], quiniela.parse(a.get("text", "")))
+            qc = quiniela.run(a["comp"], a.get("text", "")) or a["comp"]  # «auto» → la competició trobada (11/12)
+            if qc in misterpool.POOLS:  # mateixos resultats a la quiniela del Mister (1 X 2)
+                lines = misterpool.run(qc, quiniela.parse(a.get("text", "")))
                 for l in lines:
                     print("::notice title=pool::" + l)
                 if lines:

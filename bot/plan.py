@@ -594,6 +594,18 @@ def telegram_commands(now):
         if not t.lower().startswith("/quiniela"):
             continue
         comp, rest = split_comp(t[len("/quiniela"):].split("@", 1)[-1] if t[len("/quiniela"):].startswith("@") else t[len("/quiniela"):])
+        # (11/12) diverses taules sense capçalera (LaLiga, Premier, Serie A i LaLiga 2 juntes): una acció per taula i la
+        # competició de cada una es tria a Predicted11 (on encaixen més partits); abans anaven totes a la de l'últim recordatori
+        blocks = [b_ for b_ in re.split(r"\n\s*\n", rest) if parse_grok(b_, default="x").get("x")]
+        if not comp and len(blocks) > 1:
+            for i, b_ in enumerate(blocks):
+                tab_ = parse_grok(b_, default="x")["x"]
+                out.append({"key": f"quiniela:{u['update_id']}:{i}", "at": now.isoformat(), "do": "quiniela", "comp": "auto",
+                            "deadline": (now + dt.timedelta(hours=6)).isoformat(),
+                            "text": "; ".join(f"{h} {a}-{b} {v}" for h, v, a, b in tab_)})
+            requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
+                          json={"chat_id": chat, "text": f"👍 Rebudes {len(blocks)} taules. Busco la competició de cada una i les poso ara."}, timeout=20)
+            continue
         comp = comp or load_json("quinrem_last.json", {}).get("comp")
         if not comp:
             requests.post(f"https://api.telegram.org/bot{token}/sendMessage", json={"chat_id": chat, "text": "⚠️ Digues la competició: /quiniela serie-a ..."}, timeout=20)
