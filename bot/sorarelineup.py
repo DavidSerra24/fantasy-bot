@@ -642,6 +642,14 @@ def starts(st, slug, name):
 
 
 def gk_arena(gk, final=False):
+    FLAT[0] = True  # (11/12, el David: «com que vigila el porter, si és titular ja hi ha un jugador titular») la millor per impacte
+    try:
+        return _gk_arena(gk, final)
+    finally:
+        FLAT[0] = False
+
+
+def _gk_arena(gk, final=False):
     """Arena Beginner amb un porter vigilat que és titular. Els altres 4: primer els titulars confirmats (per impacte),
     i si d'una posició no n'hi ha, els del 80–90% (com el Pro). Poden jugar abans o després del porter, però l'Arena es
     tanca quan comença el primer partit de qualsevol jugador: s'envia 5 min abans d'aquest primer partit (submit_at).
