@@ -79,11 +79,11 @@ def split_comp(text):
     return None, t
 
 
-def run(comp, text="", remind=None):
+def run(comp, text="", remind=None, clear=None):
     """Omple (o només llegeix) la quiniela. remind = text del tancament: només avisa per Telegram si està buida."""
     from playwright.sync_api import sync_playwright  # aquí dins: el planificador importa aquest mòdul sense navegador
     from bot.web import inject, login_predicted11, new_context, save_session
-    picks = parse(text)
+    picks = clear or parse(text)
     with sync_playwright() as p:
         b = p.chromium.launch()
         ctx = new_context(b, "predicted11")
@@ -163,6 +163,8 @@ def run(comp, text="", remind=None):
 
 
 def main():
+    if len(sys.argv) > 3 and sys.argv[2] == "--esborra":  # (11/12) buidar partits posats per error: «Local-Visitant; ...»
+        return run(sys.argv[1], clear=[[x.split("-")[0].strip(), x.split("-")[1].strip(), -1, -1] for x in sys.argv[3].split(";") if "-" in x])
     if len(sys.argv) > 2 and sys.argv[2].startswith("--recorda"):
         return run(sys.argv[1], remind=(" ".join(sys.argv[2:])[len("--recorda"):].strip() or "aviat"))
     run(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "")
