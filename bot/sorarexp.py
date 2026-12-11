@@ -1,6 +1,6 @@
 """Pujar de nivell les cartes de les alineacions del Sorare Pro amb l'XP de la reserva (decisió del David, 8/12).
 
-- Quan: a la revisió final (40 min abans del tancament, les alineacions ja estan fetes).
+- Quan: a la revisió final (12 min abans del tancament, les alineacions ja estan fetes).
 - Quines: les del tauler Pro, les In Season i les Classic (no les Arenes).
 - Ordre: de la millor alineació a la pitjor (Pro → In Season → especials europees → U23 → Champion → All Star, i dins
   de cada competició l'ordre de les alineacions, #1 primer) i, dins de cada alineació, de la carta que necessita menys

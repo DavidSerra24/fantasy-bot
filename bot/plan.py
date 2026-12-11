@@ -224,10 +224,12 @@ def plan(now=None, done=None, fast_only=False):
             if due(k, mt, C - dt.timedelta(hours=2)):
                 add(k, mt, "sorare", "fill", C - dt.timedelta(hours=2))
         # (20/11) el tauler Pro i les In Season es fan dins de cada passada de Sorare Pro (sorareinseason.play)
-        for lead, mode in ((dt.timedelta(hours=2), "fill"), (dt.timedelta(minutes=40), "final")):
+        # (11/12, el David: «lo més ajustat possible») revisió final 12 min abans (dura ~1 min, només API); als 40 min
+        # queda una revisió normal per si de cas
+        for lead, mode in ((dt.timedelta(hours=2), "fill"), (dt.timedelta(minutes=40), "fill"), (dt.timedelta(minutes=12), "final")):
             k = f"sorare-{mode}:{sf['slug']}:{int(lead.total_seconds())}"
-            if due(k, C - lead, C - dt.timedelta(minutes=5)):
-                add(k, C - lead, "sorare", mode, C - dt.timedelta(minutes=5))
+            if due(k, C - lead, C - dt.timedelta(minutes=3)):
+                add(k, C - lead, "sorare", mode, C - dt.timedelta(minutes=3))
     # Sorare: competicions de la jornada JA COMENÇADA que tanquen més tard (11/11: All Star de la GW729 de seleccions,
     # tancava dijous a les 16:00): matí (9:30) del dia abans i del dia, 2 h abans i revisió final 40 min abans
     sl = load_json("sorare_live.json", {})
@@ -240,10 +242,10 @@ def plan(now=None, done=None, fast_only=False):
                 k = f"sorare-live-mati:{sl['slug']}:{local.date()}"
                 if due(k, mt, C - dt.timedelta(hours=2)):
                     add(k, mt, "sorare", "livefill", C - dt.timedelta(hours=2))
-            for lead, mode in ((dt.timedelta(hours=2), "livefill"), (dt.timedelta(minutes=40), "livefinal")):
+            for lead, mode in ((dt.timedelta(hours=2), "livefill"), (dt.timedelta(minutes=40), "livefill"), (dt.timedelta(minutes=12), "livefinal")):
                 k = f"sorare-{mode}:{sl['slug']}:{int(lead.total_seconds())}"
-                if due(k, C - lead, C - dt.timedelta(minutes=5)):
-                    add(k, C - lead, "sorare", mode, C - dt.timedelta(minutes=5))
+                if due(k, C - lead, C - dt.timedelta(minutes=3)):
+                    add(k, C - lead, "sorare", mode, C - dt.timedelta(minutes=3))
     # Sorare: porters amb 10–79% → avís 1 h 15 min abans del partit i comprovació de l'onze oficial
     for g in load_json("sorare_gkwatch.json", {}).get("gks", []):
         G = dt.datetime.fromisoformat(g["date"].replace("Z", "+00:00"))
