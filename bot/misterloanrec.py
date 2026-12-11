@@ -38,7 +38,12 @@ def evaluate(squad):
     return (len(pick), -riv, -sum(1 for q in pick if q.get("rule_skip")), round(expected(pick), 1)), tac, pick, cap
 
 
-def run(name="Quique", maxn=None, send=False):
+def ff_plain(x):
+    import unicodedata
+    return unicodedata.normalize("NFKD", x or "").encode("ascii", "ignore").decode().lower().strip()
+
+
+def run(name="Quique", maxn=None, send=False, skip=()):
     from bot.misterclause import main as scan
     maxn = maxn or {"M": 3, "D": 1, "F": 0}
     loans = scan(name, "TOT", 60, loan_only=True, maxpct=100, send=False)
@@ -62,6 +67,8 @@ def run(name="Quique", maxn=None, send=False):
     for c in loans:
         P = PN.get(c.get("P"))
         if not P or c["pid"] in have or not c.get("si_e") or c.get("pct") is None:
+            continue
+        if any(ff_plain(c["name"]) == ff_plain(x) for x in skip):  # (11/12) «--sense=Jon Balda»: ja no s'hi és a temps
             continue
         cands.append({"pid": c["pid"], "name": c["name"], "short": f"{c['name']} (cessió de {c['owner']})", "P": P, "pct": c["pct"],
                       "si": c["si_e"], "onsale": False, "loaned": False, "team": c.get("team"), "owner": c["owner"], "loan": c.get("loan"), "new": True})
@@ -119,10 +126,11 @@ def run(name="Quique", maxn=None, send=False):
 
 if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
+    sk = [x.split("=", 1)[1] for x in sys.argv[1:] if x.startswith("--sense=")]
     nm = next((x for x in a if "=" not in x), "Quique")
     mx = {"M": 3, "D": 1, "F": 0}
     for x in a:
         if "=" in x:
             k, v = x.split("=")
             mx[k.upper()] = int(v)
-    run(nm, mx, send="--send" in sys.argv)
+    run(nm, mx, send="--send" in sys.argv, skip=sk)
