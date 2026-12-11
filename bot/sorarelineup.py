@@ -157,11 +157,23 @@ def cards(lb, floor=8000, rarities=None, skip=()):
     return out
 
 
+# (11/12, el David: «que vagi revisant la millor arena que pugui fer i quan hi ha un titular la faci») a les Arenes
+# automàtiques (late_arenas) un titular confirmat ja no passa davant d'un del 80–90%: mana l'impacte; només cal que el
+# jugador del primer partit sigui titular confirmat (ready). Abans (8/11) s'omplien primer amb titulars confirmats i
+# entraven defenses D (Gmeiner) davant de B o C.
+FLAT = [False]
+
+
+def _tier(q):
+    t = q.get("tier", 0)
+    return 0 if FLAT[0] and t in (0, 1) else t
+
+
 def order(pool):
     # gk_arena posa «tier» (0 = titular confirmat, 1 = 80–90%): primer els confirmats
     # a igualtat de lletra, els punts previstos de Sorare (el número d'on surt la lletra) i després la mitjana L15, com
     # al Set de futbol (decisió del David, 4/11)
-    return sorted(pool, key=lambda q: (q.get("tier", 0), bool(q.get("dup")), q["gazza"] is not True and q["gazza"] >= 2, -q["imp"], -(q.get("proj") or 0), -(q.get("avg15") or q.get("avg") or 0), q["idx"]))
+    return sorted(pool, key=lambda q: (_tier(q), bool(q.get("dup")), q["gazza"] is not True and q["gazza"] >= 2, -q["imp"], -(q.get("proj") or 0), -(q.get("avg15") or q.get("avg") or 0), q["idx"]))
 
 
 # Norma de rivals (decisió del David, 4/11): "all" = cap jugador amb un del rival; si no surt cap alineació, "back" =
@@ -251,7 +263,7 @@ def fit_bonus(pick, pool, slots, cap, avg, hard):
         # primer, no canviar titulars confirmats per jugadors del 80–90% (Arenes, decisió del David, 8/11: «que es
         # prioritzi posar jugadors titulars»; tier 0/-1 = confirmat o aprovat, 1 = 80–90%); després l'impacte perdut,
         # els Gazzaniga repetits al final i l'ordre de la llista
-        return (sum(max(n.get("tier", 0), 0) - max(o.get("tier", 0), 0) for o, n in zip(old, new)),
+        return (sum(max(_tier(n), 0) - max(_tier(o), 0) for o, n in zip(old, new)),
                 sum(o["imp"] - n["imp"] for o, n in zip(old, new)),
                 sum(n["gazza"] is not True and n["gazza"] >= 2 for n in new), sum(n["idx"] for n in new))
 
@@ -267,7 +279,7 @@ def fit_bonus(pick, pool, slots, cap, avg, hard):
     cands = {}
     for k, cur in enumerate(pick):
         cs = [c for c in options(pick, k) if c[avg] < cur[avg]]
-        cs.sort(key=lambda c: (max(c.get("tier", 0), 0), -c["imp"], c["idx"]))
+        cs.sort(key=lambda c: (max(_tier(c), 0), -c["imp"], c["idx"]))
         cands[k] = cs[:12]
     for k1 in range(len(pick)):
         for k2 in range(k1 + 1, len(pick)):
@@ -298,7 +310,7 @@ def fit_bonus(pick, pool, slots, cap, avg, hard):
                 nb = bonus_bad(new, cap, avg, hard)
                 if nb >= bad:
                     continue
-                key = (max(c.get("tier", 0), 0) - max(cur.get("tier", 0), 0), cur["imp"] - c["imp"], nb, c["idx"])
+                key = (max(_tier(c), 0) - max(_tier(cur), 0), cur["imp"] - c["imp"], nb, c["idx"])
                 if step is None or key < step[0]:
                     step = (key, new)
         if not step:
@@ -1096,6 +1108,14 @@ def _ask_arena(text):
 
 
 def late_arenas(kind="prop", at=None):
+    FLAT[0] = True  # (11/12) la millor Arena per impacte; només cal un titular confirmat al primer partit
+    try:
+        return _late_arenas(kind, at)
+    finally:
+        FLAT[0] = False
+
+
+def _late_arenas(kind="prop", at=None):
     """Arenes fins a l'últim moment, una a una (decisió del David, 6/11: «només la que em pregunti»).
     kind="prop": per a cada Arena possible amb el jugador del primer partit titular confirmat, un missatge propi; el
     «sí» (en resposta a aquell missatge, o el «sí» que arriba just després de l'última proposta) aprova NOMÉS aquella.
