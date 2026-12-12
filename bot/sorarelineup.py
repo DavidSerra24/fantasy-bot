@@ -528,7 +528,9 @@ def gk_watch(fx, rep):
     if not arena:
         return
     out = {}
-    for lo in range(2000, 8000, 1000):  # més del 10% i menys del 80%: 20, 30, 40, 50, 60 i 70%
+    # (12/12, el David: Ali Yanar va jugar perquè el titular estava malalt; «hauríem de vigilar tots els porters,
+    # inclosos els de 0%») de 0 a 70%; els de 0–10% només fan soroll si surten titulars (quiet)
+    for lo in range(0, 8000, 1000):
         hi, label = lo + 999, f"{lo // 100}%"
         after = None
         for _ in range(10):
@@ -540,7 +542,7 @@ def gk_watch(fx, rep):
                 if not g.get("id"):
                     continue
                 p = n["anyPlayer"]
-                out[p["slug"]] = {"name": p["displayName"], "slug": p["slug"], "club": (p.get("activeClub") or {}).get("name"), "pct": label,
+                out[p["slug"]] = {"name": p["displayName"], "slug": p["slug"], "club": (p.get("activeClub") or {}).get("name"), "pct": label, "quiet": lo < 2000,
                                   "game": g["id"], "date": g["date"], "home": (g.get("homeTeam") or {}).get("name"), "away": (g.get("awayTeam") or {}).get("name")}
             if not d["pageInfo"]["hasNextPage"]:
                 break
@@ -560,8 +562,10 @@ def gk_watch(fx, rep):
         from zoneinfo import ZoneInfo
         import datetime as dt
         M = ZoneInfo("Europe/Madrid")
+        nq = sum(1 for g in out.values() if g.get("quiet"))
         rep.append("🧤 Porters a vigilar (et l'aviso 1 h 15 min abans i miro si són titulars): " + ", ".join(
-            f"{g['name']} ({g['pct']}, {dt.datetime.fromisoformat(g['date'].replace('Z', '+00:00')).astimezone(M):%a %H:%M})" for g in sorted(out.values(), key=lambda g: g["date"])))
+            f"{g['name']} ({g['pct']}, {dt.datetime.fromisoformat(g['date'].replace('Z', '+00:00')).astimezone(M):%a %H:%M})" for g in sorted(out.values(), key=lambda g: g["date"]) if not g.get("quiet"))
+            + (f" · i {nq} porters de 0–10% (només t'aviso si surten titulars)" if nq else ""))
 
 
 GAME = """query($id: ID!) { football { game(id: $id) { date homeTeam { name } awayTeam { name }
@@ -581,12 +585,14 @@ def gk_check(gid, mins):
         return
     g0 = gks[0]
     hhmm = dt.datetime.fromisoformat(g0["date"].replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Madrid")).strftime("%H:%M")
-    who = ", ".join(f"{g['name']} ({g['pct']})" for g in gks)
+    who = ", ".join(f"{g['name']} ({g['pct']})" for g in gks if not g.get("quiet"))
     lines = []
     xi = lineup_status({"id": gid, "date": g0["date"], "home": g0["home"], "away": g0["away"]}, {})
     if xi:
         for g in gks:
             ok = starts(xi, g["slug"], g["name"])
+            if g.get("quiet") and not ok:
+                continue  # (12/12) porter de 0–10% que no juga: no cal dir-ho
             lines.append(f"{'✅' if ok else '❌'} {g['name']} ({g['club']}) {'és TITULAR' if ok else 'NO és titular'} (onze de {'Sorare' if xi[0] == 'sorare' else 'FotMob'})")
         done[gid] = True
         save_json("sorare_gkdone.json", done)
@@ -627,9 +633,9 @@ def gk_check(gid, mins):
     head = f"🧤 {g0['home']} – {g0['away']} ({hhmm})"
     if lines:
         telegram(head + " · onze oficial:\n" + "\n".join(lines))
-    elif mins >= 75:
+    elif mins >= 75 and who:
         telegram(f"{head}: porter a vigilar per a l'Arena: {who}. Quan surti l'onze oficial et dic si juga.")
-    elif mins <= 12:
+    elif mins <= 12 and who and not xi:
         telegram(f"{head}: encara no hi ha onze oficial (ni a Sorare ni a FotMob) per a {who}. Mira-ho a X.")
     print(f"::notice title=sorare porters::{head} · {mins} min · " + ("; ".join(lines) or "sense onze oficial encara"))
 
