@@ -539,10 +539,7 @@ def run(dry=False, retira=(), force=()):
                 short = shortage(team)
                 urgent, uplaced = [], []
                 for P, k in short.items():
-                    # (12/12) sense els que el bot ja havia pujat i ja no són pujes meves: els ha tret el David (p. ex. per
-                    # fer lloc a cessions) i no s'hi torna a pujar
-                    pool = sorted([m for m in market if m["P"] == P and not m["mine"] and m["pct"] is not None and m["pct"] >= minimum
-                                   and f"{cid}:{m['pid']}" not in done],
+                    pool = sorted([m for m in market if m["P"] == P and not m["mine"] and m["pct"] is not None and m["pct"] >= minimum],
                                   key=lambda m: (band(m["pct"]), -(m["pct"] or 0), m["price"]))
                     urgent += pool[:k]
                 ulimit = max(0, projected) if early else None
@@ -569,8 +566,11 @@ def run(dry=False, retira=(), force=()):
                     save_json("mister_urgent.json", {k: v for k, v in urgent_done.items() if v >= (dt.date.today() - dt.timedelta(days=3)).isoformat()})
                 if early and not dry:
                     projected -= sum(m["price"] for m in urgent if m["mine"])
-                cands = sorted([m for m in market if m["pct"] is not None and m["pct"] >= minimum and not m["mine"]
-                                and f"{cid}:{m['pid']}" not in done], key=lambda m: (band(m["pct"]), m["price"]))
+                # (12/12, el David: «si trec jugadors de les pujes, que ho torni a fer a les 4 com si fes les del matí») cada
+                # passada es fa de zero amb les places lliures que hi ha: si el David ha tret pujes per fer lloc a cessions i la
+                # plantilla s'ha omplert, no es puja; si encara queda lloc, es torna a pujar pels millors (també els que ha tret)
+                cands = sorted([m for m in market if m["pct"] is not None and m["pct"] >= minimum and not m["mine"]],
+                               key=lambda m: (band(m["pct"]), m["price"]))
                 placed, skipped, limit, spent = [], [], None, 0
                 if early:
                     limit = max(0, projected)  # aquestes pujes es resolen abans del primer partit: sense deute
