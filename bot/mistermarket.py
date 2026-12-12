@@ -539,7 +539,10 @@ def run(dry=False, retira=(), force=()):
                 short = shortage(team)
                 urgent, uplaced = [], []
                 for P, k in short.items():
-                    pool = sorted([m for m in market if m["P"] == P and not m["mine"] and m["pct"] is not None and m["pct"] >= minimum],
+                    # (12/12) sense els que el bot ja havia pujat i ja no són pujes meves: els ha tret el David (p. ex. per
+                    # fer lloc a cessions) i no s'hi torna a pujar
+                    pool = sorted([m for m in market if m["P"] == P and not m["mine"] and m["pct"] is not None and m["pct"] >= minimum
+                                   and f"{cid}:{m['pid']}" not in done],
                                   key=lambda m: (band(m["pct"]), -(m["pct"] or 0), m["price"]))
                     urgent += pool[:k]
                 ulimit = max(0, projected) if early else None
