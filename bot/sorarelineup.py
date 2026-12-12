@@ -229,7 +229,60 @@ def _build(pool, slots, cap=CAP, avg="avg", hard=False):
     if not all(pick):
         return None
     pick = fit_bonus(pick, pool, slots, cap, avg, hard)
+    # (12/12, el David: Arena d'Ali Yanar, mitjana 90, amb tres D quan tenia C lliures) a les Arenes automàtiques, la
+    # combinació de més impacte que compleix el límit de 260 (cerca completa); els canvis d'un en un de fit_bonus no
+    # sempre la troben
+    if FLAT[0] and hard and slots == ARENA and not any(q.get("tier", 0) < 0 for q in pool):
+        ex = _best_arena(pool, slots, cap, avg)
+        if ex and (not pick or bonus_bad(pick, cap, avg, hard) or _akey(ex) > _akey(pick)):
+            pick = ex
     return pick
+
+
+def _akey(pick):
+    return (sum(q["imp"] for q in pick), -sum(bool(q.get("dup")) or (q["gazza"] is not True and q["gazza"] >= 2) for q in pick),
+            sum(q.get("proj") or 0 for q in pick), sum(q.get("avg15") or q.get("avg") or 0 for q in pick))
+
+
+def _best_arena(pool, slots, cap, avg, limit=4.0):
+    """Cerca completa (amb poda) de l'Arena de més impacte → punts previstos → mitjana amb la suma de mitjanes ≤ cap,
+    sense rivals (segons RIVALS) ni jugadors repetits. None si no n'hi ha cap o si triga massa."""
+    import time as _t
+    t0 = _t.time()
+    cands = [[q for q in order(pool) if fits(q, sl) and (sl != "Extra" or q["pos"] != "Goalkeeper")][:45] for sl in slots]
+    if not all(cands):
+        return None
+    maximp = [max(q["imp"] for q in c) for c in cands]
+    minavg = [min(q[avg] for q in c) for c in cands]
+    best = [None, None]
+    cur = []
+
+    def dfs(k, imp, tot):
+        if _t.time() - t0 > limit:
+            raise TimeoutError
+        if k == len(slots):
+            key = _akey(cur)
+            if best[0] is None or key > best[0]:
+                best[0], best[1] = key, list(cur)
+            return
+        if tot + sum(minavg[k:]) > cap:
+            return
+        if best[0] is not None and imp + sum(maximp[k:]) < best[0][0]:
+            return
+        for q in cands[k]:
+            if any(o["player"] == q["player"] or faces(q, o) for o in cur):
+                continue
+            if tot + q[avg] + sum(minavg[k + 1:]) > cap:
+                continue
+            cur.append(q)
+            dfs(k + 1, imp + q["imp"], tot + q[avg])
+            cur.pop()
+    try:
+        dfs(0, 0, 0)
+    except TimeoutError:
+        print("::warning title=arena::cerca completa massa llarga; em quedo la de canvis d'un en un")
+        return None
+    return best[1]
 
 
 def bonus_bad(pick, cap, avg, hard):
