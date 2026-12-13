@@ -298,6 +298,16 @@ def run(dry=False, sports=("NBA",), scan=False):
             nproj = sum(1 for c in pool if c["proj"] > 0)
             lines = [head + f" · {len(pool)} jugadors amb partit ({nproj} amb previsió > 0; 🔸 = previsió 0, només per omplir)" + (f" · límit {cap} estrelles" if cap else "")]
             made = 0
+            gd = None
+            if mode == "CAREER" and cands:  # (13/12) com a molt 4 alineacions noves al dia (setmode.DAILY_MAX)
+                from bot.setmode import gday, quota_left
+                gd = gday(start)
+                ex = sum(1 for l in existing if any(a and a.get("game") and gday(dt.datetime.fromisoformat(a["game"]["date"].replace("Z", "+00:00"))) == gd
+                                                     for a in l.get("taskAppearances") or []))
+                qn = quota_left("NBA", gd, ex)
+                if qn < room:
+                    lines.append(f"   ja he fet les alineacions del dia ({gd}); de noves, {qn} (màx. 4 al dia)")
+                    room = qn
             for k in range(room):
                 r = None
                 from bot.setmode import like_squad
@@ -331,6 +341,9 @@ def run(dry=False, sports=("NBA",), scan=False):
                             raise RuntimeError("; ".join(e["message"] for e in d["errors"]))
                         lines.append(f"   ✅ alineació {k + 1}: {txt} · {v:.0f} previstos · {sum(c['stars'] for c in perm)}★")
                         made += 1
+                        if gd:
+                            from bot.setmode import note_new
+                            note_new("NBA", gd, 1)
                     except Exception as e:
                         lines.append(f"   ❌ alineació {k + 1}: {str(e)[:200]}")
                         break

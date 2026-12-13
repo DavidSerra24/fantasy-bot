@@ -425,6 +425,8 @@ def run(dry=False, focus=None):
                 games.add(min(ds, key=D))  # revisió final abans del primer partit de cada alineació
                 if mode == "CAREER":  # del primer partit a l'últim: el nivell es pot superar abans que juguin tots
                     ends.add((min(ds, key=D), max(ds, key=D)))
+        first_d = lambda l: min((D(a["game"]["date"]) for a in l["taskAppearances"] if a and a.get("game")), default=None)
+        gd = None
         locked_players = {a["anyPlayer"]["slug"] for l in locked for a in l["taskAppearances"] if a}
         used_cards = {a["anyCard"]["slug"] for l in open_ for a in l["taskAppearances"] if a}
         n_total = (st.get("maxLineupsCount") or 4) if mode == "CAREER" else 1
@@ -441,6 +443,14 @@ def run(dry=False, focus=None):
         if cands:
             day0 = min(q["date"] for q in cands).astimezone(MAD).date()
             cands = [q for q in cands if q["date"].astimezone(MAD).date() == day0]
+            if mode == "CAREER":  # (13/12) com a molt 4 alineacions noves al dia (setmode.DAILY_MAX)
+                from bot.setmode import gday, quota_left
+                gd = gday(min(q["date"] for q in cands))
+                ex = sum(1 for l in lineups if first_d(l) and gday(first_d(l)) == gd)
+                qn = quota_left("FOOTBALL", gd, ex)
+                if qn < n_new:
+                    rep.append(f"⚽ Set · personal: ja he fet les alineacions del dia ({gd}); de noves, {qn} (màx. 4 al dia)")
+                    n_new = qn
             # (2/12) des del 8/12 el personal es fa com el tauler d'equip: per impacte, punts previstos i mitjana, sense
             # «playing soon»; i a tots dos taulers, si s'acaben els del 80–90%, els del 70%, 60%… (fill_tiers)
             from bot.setmode import like_squad
@@ -530,6 +540,7 @@ def run(dry=False, focus=None):
         # (17/11) quan les cartes es mouen d'una alineació a una altra, la primera falla («You can't pick a card used in
         # a lineup») perquè la carta encara és a l'altra: es tornen a provar les que fallen després de les que funcionen
         # i, si s'encallen (intercanvi), s'esborra una de les alineacions (encara no començada) i es torna a crear
+        new_names = {j[2] for j in jobs if not j[0]}  # (13/12) alineacions noves (no les refetes) per al límit diari
         pend, last_err = list(jobs), {}
         for _ in range(len(jobs) + 2):
             if not pend:
@@ -542,6 +553,10 @@ def run(dry=False, focus=None):
                     if d.get("errors"):
                         raise RuntimeError("; ".join(e["message"] for e in d["errors"]))
                     lines.append(f"   {'🔁' if l else '✅'} {name}: {txt}")
+                    if mode == "CAREER" and name in new_names and gd:
+                        from bot.setmode import note_new
+                        note_new("FOOTBALL", gd, 1)
+                        new_names.discard(name)
                     games.add(min((q["game"]["date"] for q in pick.values()), key=D))
                     if mode == "CAREER":
                         ds_ = [q["game"]["date"] for q in pick.values()]

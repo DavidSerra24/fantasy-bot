@@ -56,7 +56,7 @@ def more_games(sport, now):
 
 
 def restart_hold(sport, mode, st, now=None):
-    """(5/12, el David) un tauler perdut (FAILED) no es reinicia fins a les 8:00 (hora de Madrid) després dels seus partits:
+    """(5/12, el David) un tauler perdut (FAILED) no es reinicia fins a les 7:30 (13/12; abans 8:00) (hora de Madrid) després dels seus partits:
     les puntuacions encara es poden revisar i el nivell es pot acabar podent reclamar. Torna True si s'ha d'esperar
     (i ho desa a state/set_hold.json perquè el planificador hi faci comprovacions fins aleshores)."""
     from zoneinfo import ZoneInfo
@@ -69,15 +69,11 @@ def restart_hold(sport, mode, st, now=None):
     hold = load_json("set_hold.json", {}) or {}
     if not ds:
         return False
-    # (5/12, el David) si aquell dia encara queden partits, es reinicia de seguida (per fer alineacions amb aquells
-    # partits); només quan ja no en queden s'espera fins a les 8:00 per si es revisen les puntuacions
-    if more_games(sport, now):
-        if key in hold:
-            hold.pop(key)
-            save_json("set_hold.json", hold)
-        return False
-    end = max(max(ds) + dt.timedelta(hours=2), now).astimezone(MAD)
-    rel = end.replace(hour=8, minute=0, second=0, microsecond=0)
+    # (13/12, el David: amb 4 alineacions com a molt al dia, «pot esperar a reiniciar fins a les 7:30 del matí, per si
+    # hi ha revisions») sempre s'espera fins a les 7:30 següents a l'últim partit (abans, si quedaven partits aquell dia,
+    # es reiniciava de seguida, i si no, a les 8:00)
+    end = max(max(ds), now).astimezone(MAD)
+    rel = end.replace(hour=7, minute=30, second=0, microsecond=0)
     if rel <= end:
         rel += dt.timedelta(days=1)
     rel = rel.astimezone(dt.timezone.utc)
@@ -91,3 +87,34 @@ def restart_hold(sport, mode, st, now=None):
         hold.pop(key)
         save_json("set_hold.json", hold)
     return False
+
+
+# (13/12, el David: «el bot al tauler personal NBA i futbol només farà 4 alineacions al dia»; es va passar el nivell 4 i
+# va fer les del nivell 5, el que val 100 €, amb els dos o tres partits que quedaven) com a molt 4 alineacions noves del
+# tauler personal per dia de partits; el dia va de les 7:30 a les 7:30 (Madrid), així la nit de l'NBA és del dia anterior
+DAILY_MAX = 4
+
+
+def gday(when):
+    from zoneinfo import ZoneInfo
+    return (when.astimezone(ZoneInfo("Europe/Madrid")) - dt.timedelta(hours=7, minutes=30)).date().isoformat()
+
+
+def quota_left(sport, day, existing=0):
+    """Alineacions noves que encara es poden fer aquell dia (`existing`: les del nivell actual d'aquell dia, per si no
+    estaven apuntades)."""
+    from bot.web import load_json
+    done = (load_json("set_daily.json", {}) or {}).get(sport, {}).get(day, 0)
+    return max(0, DAILY_MAX - max(done, existing))
+
+
+def note_new(sport, day, n):
+    from bot.web import load_json, save_json
+    if n <= 0:
+        return
+    d = load_json("set_daily.json", {}) or {}
+    s_ = d.setdefault(sport, {})
+    s_[day] = s_.get(day, 0) + n
+    for k in sorted(s_)[:-7]:
+        s_.pop(k)
+    save_json("set_daily.json", d)
