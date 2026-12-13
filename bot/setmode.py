@@ -89,9 +89,11 @@ def restart_hold(sport, mode, st, now=None):
     return False
 
 
-# (13/12, el David: «el bot al tauler personal NBA i futbol només farà 4 alineacions al dia»; es va passar el nivell 4 i
-# va fer les del nivell 5, el que val 100 €, amb els dos o tres partits que quedaven) com a molt 4 alineacions noves del
-# tauler personal per dia de partits; el dia va de les 7:30 a les 7:30 (Madrid), així la nit de l'NBA és del dia anterior
+# (13/12, el David: «el bot al tauler personal NBA i futbol només farà 4 alineacions al dia» i «diguem que pot fer un
+# intent de nivell al dia»: es va passar el nivell 4 i va fer les del nivell 5, el que val 100 €, amb els dos o tres
+# partits que quedaven) cada dia de partits (de les 7:30 a les 7:30, Madrid; la nit de l'NBA és del dia anterior) el
+# tauler personal fa alineacions noves d'un sol nivell, com a molt 4: si un nivell ve de l'altre dia amb 2 vides, avui
+# se'n fan 2 i, si es reclama, el nivell següent ja és per a l'endemà
 DAILY_MAX = 4
 
 
@@ -100,21 +102,37 @@ def gday(when):
     return (when.astimezone(ZoneInfo("Europe/Madrid")) - dt.timedelta(hours=7, minutes=30)).date().isoformat()
 
 
-def quota_left(sport, day, existing=0):
-    """Alineacions noves que encara es poden fer aquell dia (`existing`: les del nivell actual d'aquell dia, per si no
-    estaven apuntades)."""
-    from bot.web import load_json
-    done = (load_json("set_daily.json", {}) or {}).get(sport, {}).get(day, 0)
+def quota_left(sport, day, step_id, existing=0):
+    """Alineacions noves que encara es poden fer aquell dia per al nivell `step_id` (`existing`: les del nivell actual
+    d'aquell dia, per si no estaven apuntades)."""
+    from bot.web import load_json, save_json
+    d = load_json("set_daily.json", {}) or {}
+    rec = d.get(sport, {}).get(day)
+    if not isinstance(rec, dict) and existing:  # alineacions d'avui encara no apuntades: el dia queda lligat a aquest nivell
+        rec = {"step": step_id, "n": max(rec or 0, existing)}
+        d.setdefault(sport, {})[day] = rec
+        save_json("set_daily.json", d)
+    if isinstance(rec, dict):
+        if rec.get("step") and rec["step"] != step_id:
+            return 0  # avui ja s'ha jugat un altre nivell
+        done = rec.get("n", 0)
+    else:
+        done = rec or 0
     return max(0, DAILY_MAX - max(done, existing))
 
 
-def note_new(sport, day, n):
+def note_new(sport, day, step_id, n=1):
     from bot.web import load_json, save_json
     if n <= 0:
         return
     d = load_json("set_daily.json", {}) or {}
     s_ = d.setdefault(sport, {})
-    s_[day] = s_.get(day, 0) + n
+    rec = s_.get(day)
+    if not isinstance(rec, dict):
+        rec = {"step": step_id, "n": rec or 0}
+    rec.setdefault("step", step_id)
+    rec["n"] = rec.get("n", 0) + n
+    s_[day] = rec
     for k in sorted(s_)[:-7]:
         s_.pop(k)
     save_json("set_daily.json", d)

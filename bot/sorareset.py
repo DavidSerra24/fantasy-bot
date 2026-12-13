@@ -304,9 +304,9 @@ def run(dry=False, sports=("NBA",), scan=False):
                 gd = gday(start)
                 ex = sum(1 for l in existing if any(a and a.get("game") and gday(dt.datetime.fromisoformat(a["game"]["date"].replace("Z", "+00:00"))) == gd
                                                      for a in l.get("taskAppearances") or []))
-                qn = quota_left("NBA", gd, ex)
+                qn = quota_left("NBA", gd, st["id"], ex)
                 if qn < room:
-                    lines.append(f"   ja he fet les alineacions del dia ({gd}); de noves, {qn} (màx. 4 al dia)")
+                    lines.append(f"   ja he fet el nivell del dia ({gd}); de noves, {qn} (un nivell i màx. 4 alineacions al dia)")
                     room = qn
             for k in range(room):
                 r = None
@@ -343,7 +343,7 @@ def run(dry=False, sports=("NBA",), scan=False):
                         made += 1
                         if gd:
                             from bot.setmode import note_new
-                            note_new("NBA", gd, 1)
+                            note_new("NBA", gd, st["id"], 1)
                     except Exception as e:
                         lines.append(f"   ❌ alineació {k + 1}: {str(e)[:200]}")
                         break

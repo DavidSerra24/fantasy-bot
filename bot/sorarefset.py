@@ -447,9 +447,9 @@ def run(dry=False, focus=None):
                 from bot.setmode import gday, quota_left
                 gd = gday(min(q["date"] for q in cands))
                 ex = sum(1 for l in lineups if first_d(l) and gday(first_d(l)) == gd)
-                qn = quota_left("FOOTBALL", gd, ex)
+                qn = quota_left("FOOTBALL", gd, st["id"], ex)
                 if qn < n_new:
-                    rep.append(f"⚽ Set · personal: ja he fet les alineacions del dia ({gd}); de noves, {qn} (màx. 4 al dia)")
+                    rep.append(f"⚽ Set · personal: ja he fet el nivell del dia ({gd}); de noves, {qn} (un nivell i màx. 4 alineacions al dia)")
                     n_new = qn
             # (2/12) des del 8/12 el personal es fa com el tauler d'equip: per impacte, punts previstos i mitjana, sense
             # «playing soon»; i a tots dos taulers, si s'acaben els del 80–90%, els del 70%, 60%… (fill_tiers)
@@ -555,7 +555,7 @@ def run(dry=False, focus=None):
                     lines.append(f"   {'🔁' if l else '✅'} {name}: {txt}")
                     if mode == "CAREER" and name in new_names and gd:
                         from bot.setmode import note_new
-                        note_new("FOOTBALL", gd, 1)
+                        note_new("FOOTBALL", gd, st["id"], 1)
                         new_names.discard(name)
                     games.add(min((q["game"]["date"] for q in pick.values()), key=D))
                     if mode == "CAREER":
