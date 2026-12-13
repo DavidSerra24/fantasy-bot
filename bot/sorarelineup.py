@@ -162,6 +162,7 @@ def cards(lb, floor=8000, rarities=None, skip=()):
 # jugador del primer partit sigui titular confirmat (ready). Abans (8/11) s'omplien primer amb titulars confirmats i
 # entraven defenses D (Gmeiner) davant de B o C.
 FLAT = [False]
+ARENA_FULL = False  # cerca completa de les Arenes (12/12); el David, 13/12: millor com el Pro
 
 
 def _tier(q):
@@ -232,7 +233,8 @@ def _build(pool, slots, cap=CAP, avg="avg", hard=False):
     # (12/12, el David: Arena d'Ali Yanar, mitjana 90, amb tres D quan tenia C lliures) a les Arenes automàtiques, la
     # combinació de més impacte que compleix el límit de 260 (cerca completa); els canvis d'un en un de fit_bonus no
     # sempre la troben
-    if FLAT[0] and hard and slots == ARENA and not any(q.get("tier", 0) < 0 for q in pool):
+    # (13/12, el David: «Arenes igual que el Pro») desactivada: les Arenes es quadren com les Classic (fit_bonus)
+    if ARENA_FULL and FLAT[0] and hard and slots == ARENA and not any(q.get("tier", 0) < 0 for q in pool):
         ex = _best_arena(pool, slots, cap, avg)
         if ex and (not pick or bonus_bad(pick, cap, avg, hard) or _akey(ex) > _akey(pick)):
             pick = ex
