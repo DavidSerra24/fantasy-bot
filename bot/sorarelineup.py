@@ -318,8 +318,12 @@ def fit_bonus(pick, pool, slots, cap, avg, hard):
         # primer, no canviar titulars confirmats per jugadors del 80–90% (Arenes, decisió del David, 8/11: «que es
         # prioritzi posar jugadors titulars»; tier 0/-1 = confirmat o aprovat, 1 = 80–90%); després l'impacte perdut,
         # els Gazzaniga repetits al final i l'ordre de la llista
+        # (13/12, el David: «fes-ho com tu creguis») a igualtat de lletra perduda, el canvi que perd menys punts previstos
+        # (l'alineació que en queda té més punts previstos), després el que treu el de pitjor lletra
         return (sum(max(_tier(n), 0) - max(_tier(o), 0) for o, n in zip(old, new)),
                 sum(o["imp"] - n["imp"] for o, n in zip(old, new)),
+                round(sum((o.get("proj") or 0) - (n.get("proj") or 0) for o, n in zip(old, new)), 1),
+                sum(o["imp"] for o in old),
                 sum(n["gazza"] is not True and n["gazza"] >= 2 for n in new), sum(n["idx"] for n in new))
 
     best = None
