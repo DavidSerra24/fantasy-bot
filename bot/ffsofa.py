@@ -15,7 +15,7 @@ JS_SEL = """() => { const out = []; document.querySelectorAll('select').forEach(
   if (o.some(v => /sofascore/i.test(v))) out.push({i, cls: s.className, opts: o, cur: s.value, html: s.outerHTML.slice(0, 300)}); }); return out; }"""
 JS_SET = """(v) => { let n = 0; document.querySelectorAll('select').forEach(s => { if ([...s.options].some(o => o.value === v) && s.closest('[class*="puntuac"], .puntuaciones, #puntuaciones, section, div')) {
   s.value = v; s.dispatchEvent(new Event('change', {bubbles: true})); n++; } }); return n; }"""
-JS_ROWS = """() => { const h = [...document.querySelectorAll('h1,h2,h3,h4,div,span')].find(e => e.children.length === 0 && /^Puntuaciones /.test(e.textContent.trim()));
+JS_ROWS = r"""() => { const h = [...document.querySelectorAll('h1,h2,h3,h4,div,span')].find(e => e.children.length === 0 && /^Puntuaciones /.test(e.textContent.trim()));
   let b = h; for (let i = 0; i < 6 && b && !/Suplentes/.test(b.textContent); i++) b = b.parentElement; if (!b) return [];
   for (let i = 0; i < 3 && b.parentElement && (b.textContent.match(/Suplentes/g) || []).length < 2; i++) b = b.parentElement;
   return b.textContent.replace(/[\t ]+/g, ' ').split(/\n+/).map(x => x.trim()).filter(Boolean).slice(0, 220); }"""
