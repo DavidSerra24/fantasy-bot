@@ -1,5 +1,6 @@
 """Diagnosi (14/12): notes Sofascore dels jugadors de la jornada en curs de LaLiga 2 a futbolfantasy.com
 («Puntuaciones» de cada partit). Ús: python -m bot.ffsofa Nom1,Nom2,…"""
+import re
 import json
 import sys
 
