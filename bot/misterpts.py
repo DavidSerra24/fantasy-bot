@@ -28,6 +28,7 @@ with sync_playwright() as p:
             gw = m and m.group(1)
             break
     print("GWJ", gw)
+    gw = gw or str(J)
     if gw:
         pg.goto(f"{U}/team?gameweek={gw}", wait_until="domcontentloaded"); pg.wait_for_timeout(3000)
     txt = pg.evaluate("() => document.body.innerText")

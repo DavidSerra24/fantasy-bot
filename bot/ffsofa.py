@@ -27,7 +27,17 @@ with sync_playwright() as p:
     links = list(dict.fromkeys(pg.evaluate(JS_LINKS)))
     print("LINKS", links)
     print("SELS", json.dumps(pg.evaluate(JS_SEL), ensure_ascii=False)[:3000])
-    want = [w.strip().lower() for w in (sys.argv[1] if len(sys.argv) > 1 else "").split(",") if w.strip()]
+    want = [w.strip().lower() for w in " ".join(a for a in sys.argv[1:] if not a.startswith("ids=")).split(",") if w.strip()]
+    rng = next((a for a in sys.argv[1:] if a.startswith("ids=")), None)
+    if rng:
+        a_, b_ = map(int, rng[4:].split("-"))
+        links = []
+        for i in range(a_, b_ + 1):
+            try:
+                pg.goto(f"https://www.futbolfantasy.com/partidos/{i}", wait_until="domcontentloaded", timeout=60000)
+                print("URL", i, pg.url, pg.title()[:80]); links.append(pg.url)
+            except Exception as e:
+                print("ERRURL", i, str(e)[:120])
     for u in links:
         try:
             pg.goto(u, wait_until="domcontentloaded", timeout=60000); pg.wait_for_timeout(2500)
