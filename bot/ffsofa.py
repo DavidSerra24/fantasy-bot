@@ -27,7 +27,7 @@ with sync_playwright() as p:
     links = list(dict.fromkeys(pg.evaluate(JS_LINKS)))
     print("LINKS", links)
     print("SELS", json.dumps(pg.evaluate(JS_SEL), ensure_ascii=False)[:3000])
-    want = [w.strip().lower() for w in " ".join(a for a in sys.argv[1:] if not a.startswith("ids=")).split(",") if w.strip()]
+    want = [w.strip().lower() for w in " ".join(a for a in sys.argv[1:] if not a.startswith(("ids=", "prev="))).split(",") if w.strip()]
     rng = next((a for a in sys.argv[1:] if a.startswith("ids=")), None)
     if rng:
         a_, b_ = map(int, rng[4:].split("-"))
@@ -38,6 +38,21 @@ with sync_playwright() as p:
                 print("URL", i, pg.url, pg.title()[:80]); links.append(pg.url)
             except Exception as e:
                 print("ERRURL", i, str(e)[:120])
+    prev = next((a for a in sys.argv[1:] if a.startswith("prev=")), None)
+    if prev:
+        lo, hi = map(int, prev[5:].split("-"))
+        found = set()
+        for u in list(links):
+            try:
+                pg.goto(u, wait_until="domcontentloaded", timeout=60000); pg.wait_for_timeout(1500)
+                for h in pg.evaluate("() => [...document.querySelectorAll('a[href*=\"/partidos/\"]')].map(a => a.href)"):
+                    m = re.search(r"/partidos/(\d+)-", h)
+                    if m and lo <= int(m.group(1)) <= hi:
+                        found.add(h.split("#")[0].split("?")[0])
+            except Exception as e:
+                print("ERRPREV", u, str(e)[:100])
+        links = sorted(found)
+        print("PREV", links)
     for u in links:
         try:
             pg.goto(u, wait_until="domcontentloaded", timeout=60000); pg.wait_for_timeout(2500)
