@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 
 from bot.mister import U, login, new_context
 
+JS_H = """() => Object.fromEntries([...document.querySelectorAll('a[href*="players/"]')].map(a => [a.getAttribute('href').replace(/^\\//, '').split('/')[1], a.getAttribute('href')]))"""
 J = int(sys.argv[1]) if len(sys.argv) > 1 else 17
 with sync_playwright() as p:
     b = p.chromium.launch()
@@ -33,12 +34,13 @@ with sync_playwright() as p:
     print("TEAMTXT", txt[:3000].replace("\n", " ¶ "))
     pl = pg.evaluate("() => [...document.querySelectorAll('button.lineup-player')].map(b => ({id: b.dataset.id_player, slot: b.dataset.slot, t: b.innerText.replace(/\\n/g,' | ')}))")
     print("SLOTS", pl)
+    hrefs = pg.evaluate(JS_H)
     for x in pl[:11]:
-        if not x.get("id"):
-            continue
-        pg.goto(f"{U}/players/{x['id']}", wait_until="domcontentloaded"); pg.wait_for_timeout(2500)
-        t = pg.evaluate("() => document.body.innerText")
-        i = max(t.find(f"J{J}"), t.find(f"Jornada {J}"))
-        print("PLAYER", x["id"], t[:200].replace("\n", " ¶ "), "|||", t[max(0, i - 300):i + 600].replace("\n", " ¶ ") if i >= 0 else t[200:1500].replace("\n", " ¶ "))
-        break
+        h = hrefs.get(x.get("id"))
+        if not h:
+            print("NOHREF", x); continue
+        pg.goto(f"{U}/{h}", wait_until="domcontentloaded"); pg.wait_for_timeout(2500)
+        t = pg.evaluate("() => document.querySelector('main, .content, #content') ? document.querySelector('main, .content, #content').innerText : document.body.innerText")
+        k = t.find("Jornada")
+        print("PLAYER", x["id"], x["t"], "|||", t[:2500].replace("\n", " ¶ "))
     b.close()
