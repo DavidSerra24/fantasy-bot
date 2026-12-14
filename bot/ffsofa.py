@@ -18,7 +18,7 @@ JS_SET = """(v) => { let n = 0; document.querySelectorAll('select').forEach(s =>
 JS_ROWS = r"""() => { const h = [...document.querySelectorAll('h1,h2,h3,h4,div,span')].find(e => e.children.length === 0 && /^Puntuaciones /.test(e.textContent.trim()));
   let b = h; for (let i = 0; i < 6 && b && !/Suplentes/.test(b.textContent); i++) b = b.parentElement; if (!b) return [];
   for (let i = 0; i < 3 && b.parentElement && (b.textContent.match(/Suplentes/g) || []).length < 2; i++) b = b.parentElement;
-  return b.textContent.replace(/[\t ]+/g, ' ').split(/\n+/).map(x => x.trim()).filter(Boolean).slice(0, 220); }"""
+  return b.textContent.replace(/[\t ]+/g, ' ').split(/\n+/).map(x => x.trim()).filter(Boolean); }"""
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = new_context(b, "futbolfantasy").new_page(); login_futbolfantasy(pg)
@@ -35,7 +35,13 @@ with sync_playwright() as p:
                 print("SET", v, pg.evaluate(JS_SET, v))
                 pg.wait_for_timeout(2500)
             rows = pg.evaluate(JS_ROWS)
-            print("MATCH", u.split("/")[-1], "|", json.dumps(rows, ensure_ascii=False)[:4000])
+            team = None
+            for k, x in enumerate(rows):
+                if x.startswith("Puntos Sofascore del "):
+                    team = x[len("Puntos Sofascore del "):]
+                if k + 4 < len(rows) and rows[k + 1:k + 4] == ["SC", "SC", "-"] or (k + 5 < len(rows) and re.fullmatch(r"\d+'", rows[k + 1] or "") and rows[k + 2:k + 5] == ["SC", "SC", "-"]):
+                    off = 4 if rows[k + 1] == "SC" else 5
+                    print("ROW", u.split("/")[-1], "|", team, "|", x, "|", rows[k + 1] if off == 5 else "", "|", rows[k + off])
         except Exception as e:
             print("ERR", u, str(e)[:200])
     b.close()
