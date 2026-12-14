@@ -15,6 +15,10 @@ JS_SEL = """() => { const out = []; document.querySelectorAll('select').forEach(
   if (o.some(v => /sofascore/i.test(v))) out.push({i, cls: s.className, opts: o, cur: s.value, html: s.outerHTML.slice(0, 300)}); }); return out; }"""
 JS_SET = """(v) => { let n = 0; document.querySelectorAll('select').forEach(s => { if ([...s.options].some(o => o.value === v) && s.closest('[class*="puntuac"], .puntuaciones, #puntuaciones, section, div')) {
   s.value = v; s.dispatchEvent(new Event('change', {bubbles: true})); n++; } }); return n; }"""
+JS_ROWS = """() => { const h = [...document.querySelectorAll('h1,h2,h3,h4,div,span')].find(e => e.children.length === 0 && /^Puntuaciones /.test(e.textContent.trim()));
+  let b = h; for (let i = 0; i < 6 && b && !/Suplentes/.test(b.textContent); i++) b = b.parentElement; if (!b) return [];
+  for (let i = 0; i < 3 && b.parentElement && (b.textContent.match(/Suplentes/g) || []).length < 2; i++) b = b.parentElement;
+  return b.textContent.replace(/[\t ]+/g, ' ').split(/\n+/).map(x => x.trim()).filter(Boolean).slice(0, 220); }"""
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = new_context(b, "futbolfantasy").new_page(); login_futbolfantasy(pg)
@@ -22,7 +26,7 @@ with sync_playwright() as p:
     links = list(dict.fromkeys(pg.evaluate(JS_LINKS)))
     print("LINKS", links)
     print("SELS", json.dumps(pg.evaluate(JS_SEL), ensure_ascii=False)[:3000])
-    for u in links[:12]:
+    for u in [l for l in links if any(k in l for k in ('almeria-albacete', 'oviedo', 'granada-girona', 'eibar', 'las-palmas', 'valladolid', 'cadiz', 'eldense'))]:
         try:
             pg.goto(u, wait_until="domcontentloaded", timeout=60000); pg.wait_for_timeout(2500)
             sels = pg.evaluate(JS_SEL)
@@ -30,11 +34,8 @@ with sync_playwright() as p:
             for v in vals:
                 print("SET", v, pg.evaluate(JS_SET, v))
                 pg.wait_for_timeout(2500)
-            t = pg.evaluate("() => document.body.innerText")
-            i = t.find("Puntuaciones"); j = t.find(": ¶", i)
-            seg = t[i:i + 3500].replace("\n", " ¶ ")
-            seg = seg[:seg.find(": ¶ Gol")] if ": ¶ Gol" in seg else seg
-            print("MATCH", u.split("/")[-1], "|", seg)
+            rows = pg.evaluate(JS_ROWS)
+            print("MATCH", u.split("/")[-1], "|", json.dumps(rows, ensure_ascii=False)[:4000])
         except Exception as e:
             print("ERR", u, str(e)[:200])
     b.close()
