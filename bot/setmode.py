@@ -123,7 +123,7 @@ def quota_left(sport, day, step_id, existing=0):
 
 def note_new(sport, day, step_id, n=1):
     from bot.web import load_json, save_json
-    if n <= 0:
+    if not n:
         return
     d = load_json("set_daily.json", {}) or {}
     s_ = d.setdefault(sport, {})
@@ -131,7 +131,7 @@ def note_new(sport, day, step_id, n=1):
     if not isinstance(rec, dict):
         rec = {"step": step_id, "n": rec or 0}
     rec.setdefault("step", step_id)
-    rec["n"] = rec.get("n", 0) + n
+    rec["n"] = max(0, rec.get("n", 0) + n)
     s_[day] = rec
     for k in sorted(s_)[:-7]:
         s_.pop(k)

@@ -541,8 +541,8 @@ def run(dry=False, focus=None):
         # a lineup») perquè la carta encara és a l'altra: es tornen a provar les que fallen després de les que funcionen
         # i, si s'encallen (intercanvi), s'esborra una de les alineacions (encara no començada) i es torna a crear
         new_names = {j[2] for j in jobs if not j[0]}  # (13/12) alineacions noves (no les refetes) per al límit diari
-        pend, last_err = list(jobs), {}
-        for _ in range(len(jobs) + 2):
+        pend, last_err, deleted = list(jobs), {}, set()
+        for _ in range(2 * len(jobs) + 3):
             if not pend:
                 break
             nxt = []
@@ -564,21 +564,28 @@ def run(dry=False, focus=None):
                 except Exception as e:
                     last_err[name] = str(e)[:200]
                     nxt.append(job)
-            if nxt and len(nxt) == len(pend):  # cap avenç: s'esborra la primera encallada i es crea de nou
-                l, pick, name, txt, inp = nxt[0]
-                if l and "used in a lineup" in last_err.get(name, ""):
-                    try:
-                        gql(DELETE_TL, {"input": {"taskLineupId": l["id"]}}, token=token())
-                        inp = {k: v for k, v in inp.items() if k != "lineupId"}
-                        nxt[0] = (None, pick, name, txt, inp)
-                    except Exception as e:
-                        last_err[name] = f"no he pogut esborrar-la per refer-la: {str(e)[:150]}"
-                        break
-                else:
+            if nxt and len(nxt) == len(pend):  # cap avenç: s'esborra una encallada (existent) i es crea de nou
+                # (14/12: les 4 encallades a les 21:11; abans només es mirava la primera de la llista i, si ja era una
+                # de refeta, es plegava: es va perdre una alineació i el nivell es va quedar amb 3)
+                k_ = next((i for i, j in enumerate(nxt) if j[0] and "used in a lineup" in last_err.get(j[2], "")), None)
+                if k_ is None:
+                    break
+                l, pick, name, txt, inp = nxt[k_]
+                try:
+                    gql(DELETE_TL, {"input": {"taskLineupId": l["id"]}}, token=token())
+                    inp = {k: v for k, v in inp.items() if k != "lineupId"}
+                    nxt[k_] = (None, pick, name, txt, inp)
+                    deleted.add(name)
+                    nxt.insert(len(nxt), nxt.pop(k_))  # la refeta, l'última: primer s'alliberen les cartes de les altres
+                except Exception as e:
+                    last_err[name] = f"no he pogut esborrar-la per refer-la: {str(e)[:150]}"
                     break
             pend = nxt
         for l, pick, name, txt, inp in pend:
-            lines.append(f"   ❌ {name}: {last_err.get(name, '?')}")
+            lines.append(f"   ❌ {name}: {last_err.get(name, '?')}" + (" (esborrada i no refeta: la vida es podrà tornar a fer servir)" if name in deleted else ""))
+            if name in deleted and mode == "CAREER" and gd:  # (14/12) una alineació esborrada que no s'ha pogut refer no gasta el límit del dia
+                from bot.setmode import note_new
+                note_new("FOOTBALL", gd, st["id"], -1)
         # revisió final (els últims minuts abans del primer partit de l'alineació): jugadors de partits posteriors que
         # encara no tenen l'onze oficial (Sorare el posa ~1 h abans) → l'impacte no és el definitiu; avís perquè el David
         # l'acabi a mà (decisió del David, 4/11)
