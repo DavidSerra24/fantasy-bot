@@ -7,7 +7,7 @@ from bot.mister import U, login, new_context
 J = sys.argv[1] if len(sys.argv) > 1 else "17"
 JS = """() => { const box = [...document.querySelectorAll('a[href*="players/"]')];
   return box.map(a => { const li = a.closest('li, .player, div'); return {h: a.getAttribute('href'), t: a.innerText.replace(/\\s+/g, ' ').trim(),
-    cls: a.className, pcls: a.parentElement ? a.parentElement.className : '', ds: JSON.stringify(a.dataset), pds: a.parentElement ? JSON.stringify(a.parentElement.dataset) : '',
+    cls: a.className, pcls: a.parentElement ? a.parentElement.className + '#' + [...a.parentElement.parentElement.children].indexOf(a.parentElement) + '/' + a.parentElement.parentElement.children.length : '', ds: JSON.stringify(a.dataset), pds: a.parentElement ? JSON.stringify(a.parentElement.dataset) : '',
     html: a.outerHTML.replace(/\\s+/g, ' ').slice(0, 400)}; }); }"""
 with sync_playwright() as p:
     b = p.chromium.launch()

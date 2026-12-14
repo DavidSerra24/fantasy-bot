@@ -69,7 +69,7 @@ with sync_playwright() as p:
                 if k + 4 < len(rows) and rows[k + 1:k + 4] == ["SC", "SC", "-"] or (k + 5 < len(rows) and re.fullmatch(r"\d+'", rows[k + 1] or "") and rows[k + 2:k + 5] == ["SC", "SC", "-"]):
                     off = 4 if rows[k + 1] == "SC" else 5
                     print("ROW", u.split("/")[-1], "|", team, "|", x, "|", rows[k + 1] if off == 5 else "", "|", rows[k + off])
-                    if any(w == '*' or w in x.lower() for w in want):
+                    if any(w == 'all' or w in x.lower() for w in want):
                         det = []
                         for y in rows[k + off + 1:k + off + 40]:
                             if y == "Ver la ficha del jugador" and det and det[-1] == y:
