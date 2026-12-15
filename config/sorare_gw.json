@@ -44,5 +44,11 @@
   "girona_arenas": 2,
   "girona_arenas_rare": 1,
   "_nota": "El David, 13/12: vol la llista del Girona (punts previstos de Sorare) per fer les Arenes a mà"
+ },
+ "739": {
+  "limited_max": true,
+  "limited_n": 2,
+  "floor": 0,
+  "_nota": "El David, 15/12: dues alineacions d'All Star Limited amb el que pugui (baixant de franja de % fins a qualsevol)"
  }
 }
