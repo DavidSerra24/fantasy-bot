@@ -22,6 +22,57 @@ def find(fx):
             and not l["isArena"] and (l.get("canCompose") or {}).get("value")]
 
 
+def best_proj(pool, cap, limit=6.0):
+    """Les 5 cartes (POR, DEF, MIG, DAV, Extra) amb més punts previstos (+ el capità, que és el de més) i suma de
+    mitjanes ≤ cap. Primer sense rivals; si no en surt cap, porter i defenses sense rivals; si tampoc, sense norma."""
+    import time as _t
+    for lvl in ("all", "back", "none"):
+        sl.RIVALS[0] = lvl
+        try:
+            t0 = _t.time()
+            cands = [sorted([q for q in pool if sl.fits(q, s_) and (s_ != "Extra" or q["pos"] != "Goalkeeper")],
+                            key=lambda q: -(q.get("proj") or 0))[:45] for s_ in sl.ARENA]
+            if not all(cands):
+                return None
+            maxp = [max(q.get("proj") or 0 for q in c) for c in cands]
+            mina = [min(q["avg"] for q in c) for c in cands]
+            best, cur = [None, None], []
+
+            def key(team):
+                pr = [q.get("proj") or 0 for q in team]
+                return (sum(pr) + 0.5 * max(pr), sum(q["imp"] for q in team), sum(q.get("avg15") or q["avg"] for q in team))
+
+            def dfs(k, pr, tot):
+                if _t.time() - t0 > limit:
+                    raise TimeoutError
+                if k == 5:
+                    kk = key(cur)
+                    if best[0] is None or kk > best[0]:
+                        best[0], best[1] = kk, list(cur)
+                    return
+                if tot + sum(mina[k:]) > cap:
+                    return
+                if best[0] is not None:
+                    top = max([q.get("proj") or 0 for q in cur] + maxp[k:])
+                    if pr + sum(maxp[k:]) + 0.5 * top < best[0][0]:
+                        return
+                for q in cands[k]:
+                    if any(o["player"] == q["player"] or sl.faces(q, o) for o in cur) or tot + q["avg"] + sum(mina[k + 1:]) > cap:
+                        continue
+                    cur.append(q)
+                    dfs(k + 1, pr + (q.get("proj") or 0), tot + q["avg"])
+                    cur.pop()
+            dfs(0, 0, 0)
+            if best[1]:
+                return [dict(q, rivals=lvl) for q in best[1]] if lvl != "all" else best[1]
+        except TimeoutError:
+            print("::warning title=jersey::cerca massa llarga")
+            return None
+        finally:
+            sl.RIVALS[0] = "all"
+    return None
+
+
 def play(dry=False):
     """Torna (cartes fetes servir, línies d'informe)."""
     fx = gql(LBS, token=token())["so5"]["so5Fixture"]
@@ -41,11 +92,14 @@ def play(dry=False):
         for floor in (8000, 7000, 6000, 5000, 4000, 3000, 2000):
             pool = [q for q in sl.cards(lb, floor=floor, rarities=rars, skip=arena_busy | used)
                     if not (q["girona"] and gcfg.get("girona_arenas"))]  # el Girona, reservat per a les Arenes del David
-            # (16/12, el David: «fes-ho com tu creguis que és millor») amb un límit tan just (240) es fa la cerca
-            # completa: la combinació de més impacte → punts previstos → mitjana que hi cap (no només canvis d'un en un)
+            # (17/12, el David: «fes-ho com tu creguis») mana la suma de punts previstos de Sorare (d'on surt la lletra,
+            # però més fina): cerca completa de la combinació de més punts previstos que cap al límit, sense rivals si es
+            # pot; si no hi ha punts previstos (abans de dimecres a les 20:00), la del motor de les Arenes
             sl.FLAT[0] = True; full = sl.ARENA_FULL; sl.ARENA_FULL = True
             try:
-                pick = sl.build(pool, sl.ARENA, cap, "avg", hard=True)
+                pick = best_proj(pool, cap) if any(q.get("proj") for q in pool) else None
+                if not pick:
+                    pick = sl.build(pool, sl.ARENA, cap, "avg", hard=True)
             finally:
                 sl.FLAT[0] = False; sl.ARENA_FULL = full
             if pick and not sl.bonus_bad(pick, cap, "avg", True):
@@ -53,7 +107,8 @@ def play(dry=False):
             pick = None
         if not pick:
             rep.append(f"{name}: no surt cap alineació (límit {cap})"); continue
-        c = sl.captain(pick)
+        # capità: el de més punts previstos (17/12); sense previsions, el d'impacte més alt
+        c = max(pick, key=lambda q: (q.get("proj") or 0, q["imp"])) if any(q.get("proj") for q in pick) else sl.captain(pick)
         total = sum(q["avg"] for q in pick)
         low = [f"{q['name']} ({q.get('pct') or '?'}%)" for q in pick if q.get("tier", 0) > 0]
         txt = (f"{name}: " + ", ".join(f"{sl.SHORT[s]} {q['name']}{' ©' if q is c else ''} ({q['grade'] or '?'}, {q['avg']:.0f})"
