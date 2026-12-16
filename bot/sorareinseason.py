@@ -185,11 +185,14 @@ def _cands(nodes, now):
     return out
 
 
+TAKEN = set()  # (16/12) cartes ja posades a Jersey Lovers
+
+
 def pick5(cands, taken):
     """Millor alineació POR, DEF, MIG, DAV, Extra amb ≥4 In Season: primer sense rivals, després per punts previstos."""
     per = {}
     for q in cands:
-        if q["card"] in taken:
+        if q["card"] in taken or q["card"] in TAKEN:
             continue
         k = (q["player"], q["ins"])
         if k not in per or q["xp"] > per[k]["xp"]:

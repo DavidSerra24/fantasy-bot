@@ -1357,12 +1357,22 @@ def run(mode="dry", live=False):
         SKIP_EXTRA.clear()
         # (20/11) prioritat: primer el tauler Pro, després In Season i després les Classic (el David: «no ha de preguntar»)
         ins_rep = []
+        # (16/12, el David: «Jersey Lovers… vull que sigui la primera a fer-se») especial Jersey Lovers abans de tot
+        try:
+            from bot import sorarejersey
+            j_used, j_rep = sorarejersey.play(dry=dry)
+            SKIP_EXTRA.update(j_used)
+            ins_rep += j_rep
+        except Exception as e:
+            ins_rep.append(f"⚠️ Jersey Lovers: {type(e).__name__}: {str(e)[:200]}")
         try:
             from bot import sorareinseason
-            ins_used, ins_rep = sorareinseason.play(dry=dry)
+            sorareinseason.TAKEN = set(SKIP_EXTRA)
+            ins_used, ins_rep2 = sorareinseason.play(dry=dry)
+            ins_rep += ins_rep2
             SKIP_EXTRA.update(ins_used)
         except Exception as e:
-            ins_rep = [f"⚠️ Pro / In Season: {type(e).__name__}: {str(e)[:200]}"]
+            ins_rep.append(f"⚠️ Pro / In Season: {type(e).__name__}: {str(e)[:200]}")
         fx = gql(FIXTURE, token=token())["so5"]["so5Fixture"]
         save_json("sorare_fixture.json", {"slug": fx["slug"], "gw": fx["gameWeek"], "cutoff": fx["cutOffDate"]})
         lbs = [l for l in fx["so5Leaderboards"] if not l["isArena"] and classic(l)]
