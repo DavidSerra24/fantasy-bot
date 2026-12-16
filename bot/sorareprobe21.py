@@ -1,17 +1,26 @@
-"""Prova (16/12): regles de les competicions «skin» de la jornada UPCOMING (Jersey Lovers?)."""
+"""Prova (16/12): regles de Jersey Lovers («Limited +», special-weekly-division-1) i banc."""
 import json
 from bot.sorare import gql, token
-Q = """query { so5 { so5Fixture(sport: FOOTBALL, type: UPCOMING, eventType: CLASSIC) { gameWeek
-  so5Leaderboards { slug displayName %s } } } }"""
-def run(extra):
+from bot import sorarelineup as sl
+SLUG = "football-18-22-dec-2026-special-weekly-division-1"
+Q = """query { so5 { so5Leaderboard(slug: "%s") { %s } } }"""
+ok = []
+for f in ("rarities", "rarity", "minRarity", "allowedRarities", "averageScoreCap", "cap", "sameClubLimit", "sameClub", "captain", "positions",
+          "minPlayers", "maxPlayers", "lineupSize", "seasons", "season", "inSeason", "competitions", "leagues", "nationalities", "ageMax", "ageMin",
+          "maxAge", "minAge", "serialNumber", "cardEditions", "editions", "minimumSeasonCards", "teamsLimit", "sameTeamLimit", "u23Limit",
+          "cardCount", "averageScore", "scoreCap", "playerCount", "requiredCards", "eligibility", "displayedRulesText", "description", "summary",
+          "skins", "jersey", "cardBonus", "multipliers", "noBonus", "lineupBonus", "scarcityBonus", "tokenCount", "conditions", "displayedTypedRules"):
     try:
-        d = gql(Q % extra, token=token())["so5"]["so5Fixture"]["so5Leaderboards"]
-        for x in d:
-            if "skin" in x["slug"] or "division-1" in x["slug"]:
-                print("OK", extra[:40], "|", json.dumps(x, ensure_ascii=False)[:3000])
+        d = gql(Q % (SLUG, "rules { %s }" % f), token=token())
+        print("OK", f, json.dumps(d, ensure_ascii=False)[:800])
     except Exception as e:
-        print("ERR", extra[:60], str(e)[:400])
-for e in ("description so5LeaderboardType seasonality trainingCenter", "rules { __typename }", "displayedRules { __typename }",
-          "rules { id }", "rules { __typename ... on So5Rules { __typename } }", "displayedRules { title description }",
-          "rules { title description }", "so5LeaderboardGroup { slug displayName }", "iconUrl svgLogoUrl", "rarityType"):
-    run(e)
+        m = str(e)
+        if "Did you mean" in m or "selections" in m or "subfields" in m:
+            print("HINT", f, m[60:400])
+for e in ("format { title }", "canCompose { value }", "mainRarityType", "so5LeaderboardType"):
+    try: print("LB", e, json.dumps(gql(Q % (SLUG, e), token=token()), ensure_ascii=False)[:400])
+    except Exception as x: print("ERR", e, str(x)[:200])
+b = sl.bench(SLUG) + sl.bench(SLUG, None, ["Goalkeeper"])
+print("BENCH", len(b))
+for n in b[:60]:
+    print("C", n["anyCard"]["slug"], n["anyCard"]["rarityTyped"], n["anyPlayer"]["displayName"], (n["anyPlayer"].get("activeClub") or {}).get("name"), n.get("position"))
