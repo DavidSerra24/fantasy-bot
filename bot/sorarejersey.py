@@ -92,23 +92,19 @@ def play(dry=False):
         for floor in (8000, 7000, 6000, 5000, 4000, 3000, 2000):
             pool = [q for q in sl.cards(lb, floor=floor, rarities=rars, skip=arena_busy | used)
                     if not (q["girona"] and gcfg.get("girona_arenas"))]  # el Girona, reservat per a les Arenes del David
-            # (17/12, el David: «fes-ho com tu creguis») mana la suma de punts previstos de Sorare (d'on surt la lletra,
-            # però més fina): cerca completa de la combinació de més punts previstos que cap al límit, sense rivals si es
-            # pot; si no hi ha punts previstos (abans de dimecres a les 20:00), la del motor de les Arenes
-            sl.FLAT[0] = True; full = sl.ARENA_FULL; sl.ARENA_FULL = True
+            # (17/12, el David: «ho vull tot igual») el mateix motor que les Classic i les Arenes: per lletra d'impacte →
+            # punts previstos → mitjana i, si es passa del límit, es canvia el que menys impacte fa perdre (fit_bonus)
+            sl.FLAT[0] = True
             try:
-                pick = best_proj(pool, cap) if any(q.get("proj") for q in pool) else None
-                if not pick:
-                    pick = sl.build(pool, sl.ARENA, cap, "avg", hard=True)
+                pick = sl.build(pool, sl.ARENA, cap, "avg", hard=True)
             finally:
-                sl.FLAT[0] = False; sl.ARENA_FULL = full
+                sl.FLAT[0] = False
             if pick and not sl.bonus_bad(pick, cap, "avg", True):
                 break
             pick = None
         if not pick:
             rep.append(f"{name}: no surt cap alineació (límit {cap})"); continue
-        # capità: el de més punts previstos (17/12); sense previsions, el d'impacte més alt
-        c = max(pick, key=lambda q: (q.get("proj") or 0, q["imp"])) if any(q.get("proj") for q in pick) else sl.captain(pick)
+        c = sl.captain(pick)  # com a tot arreu: el d'impacte més alt
         total = sum(q["avg"] for q in pick)
         low = [f"{q['name']} ({q.get('pct') or '?'}%)" for q in pick if q.get("tier", 0) > 0]
         txt = (f"{name}: " + ", ".join(f"{sl.SHORT[s]} {q['name']}{' ©' if q is c else ''} ({q['grade'] or '?'} {q.get('proj') or 0:.0f}, {q['avg']:.0f})"
