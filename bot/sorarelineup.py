@@ -464,7 +464,9 @@ def img_card(title, pick, cap, slots=CLASSIC, subtitle="", footer="", tag="", ta
         riv = any(o is not q and q.get("game") and o.get("game") == q.get("game") and o.get("club") != q.get("club") for o in pick)
         conf = q.get("tier") == 0 and slots == ARENA
         # l'Extra es dibuixa a la línia de la seva posició (decisió del David, 11/11: «porter, dos defenses, 3 mitjos i un davanter»)
-        ps.append(player(q.get("pos") or sl if sl == "Extra" else sl, q["name"] + (" ✓" if conf else ""), sub, q.get("grade") or "?", cap=q is cap, warn=riv,
+        # (17/12, el David: «el PS al costat de la lletra d'impacte, com als Set») lletra + punts previstos de Sorare
+        badge = (q.get("grade") or "?") + (f" {q['proj']:.0f}" if q.get("proj") else "")
+        ps.append(player(q.get("pos") or sl if sl == "Extra" else sl, q["name"] + (" ✓" if conf else ""), sub, badge, cap=q is cap, warn=riv,
                          pic=q.get("pic"), pct="100%" if conf else (f"{q['pct']}%" if q.get("pct") else "")))
     c = card(title, ps, subtitle=subtitle, footer=footer, tag=tag, tag_col=tag_col)
     c.update(gw=gw, num=num, cap_name=(cap or {}).get("name", ""), cap_club=(cap or {}).get("club", ""),
@@ -1658,6 +1660,12 @@ def run(mode="dry", live=False):
                                   tag=(lb_.get("mainRarityType") or "").capitalize(),
                                   tag_col="#ef4444" if (lb_.get("mainRarityType") or "").lower() == "rare" else "#eab308",
                                   gw=fx["gameWeek"], num=f"ALINEACIÓ #{nums[lb_['slug']]:02d}"))
+    if not live:  # (17/12) la imatge de Jersey Lovers, la primera
+        try:
+            from bot import sorarejersey
+            cards_img = list(sorarejersey.IMG) + cards_img
+        except Exception:
+            pass
     if not plan:
         rep.append("No surt cap alineació.")
     elif not graded:

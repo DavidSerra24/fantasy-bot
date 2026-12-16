@@ -10,6 +10,7 @@ from bot import sorarelineup as sl
 from bot.sorare import gql, token
 
 GROUP = "jersey lovers"
+IMG = []  # targetes per a la imatge de Telegram (17/12, el David: «no m'ha fet foto de l'alineació Jersey»)
 LBS = """query { so5 { so5Fixture(sport: FOOTBALL, type: UPCOMING, eventType: CLASSIC) { gameWeek
   so5Leaderboards { id slug displayName isArena mainRarityType canCompose { value } format { title }
     so5LeaderboardGroup { displayName } rules { rarities averageScores { max } } }
@@ -25,6 +26,7 @@ def play(dry=False):
     """Torna (cartes fetes servir, línies d'informe)."""
     fx = gql(LBS, token=token())["so5"]["so5Fixture"]
     used, rep = set(), []
+    IMG.clear()
     lbs = find(fx)
     if not lbs:
         return used, rep
@@ -59,6 +61,8 @@ def play(dry=False):
                + (f" · amb menys del 80%: {', '.join(low)}" if low else "") + (" · ⚔️ rivals" if any(q.get("rivals") for q in pick) else ""))
         cards_ = {q["card"] for q in pick}
         used |= cards_
+        IMG.append(sl.img_card(f"Jersey Lovers · {lb['displayName'].strip()}", pick, c, sl.ARENA, subtitle=f"mitjanes {total:.0f}/{cap}",
+                               tag="Jersey", tag_col="#a855f7", gw=fx.get("gameWeek", ""), num="ALINEACIÓ #01"))
         have = next((l for l in lus if l["so5Leaderboard"]["slug"] == lb["slug"]), None)
         if have and {a["anyCard"]["slug"] for a in have["so5Appearances"]} == cards_ and \
                 next((a["anyCard"]["slug"] for a in have["so5Appearances"] if a["captain"]), None) == c["card"]:
