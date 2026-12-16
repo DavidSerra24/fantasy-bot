@@ -111,8 +111,8 @@ def play(dry=False):
         c = max(pick, key=lambda q: (q.get("proj") or 0, q["imp"])) if any(q.get("proj") for q in pick) else sl.captain(pick)
         total = sum(q["avg"] for q in pick)
         low = [f"{q['name']} ({q.get('pct') or '?'}%)" for q in pick if q.get("tier", 0) > 0]
-        txt = (f"{name}: " + ", ".join(f"{sl.SHORT[s]} {q['name']}{' ©' if q is c else ''} ({q['grade'] or '?'}, {q['avg']:.0f})"
-                                       for s, q in zip(sl.ARENA, pick)) + f" · {total:.0f}/{cap}"
+        txt = (f"{name}: " + ", ".join(f"{sl.SHORT[s]} {q['name']}{' ©' if q is c else ''} ({q['grade'] or '?'} {q.get('proj') or 0:.0f}, {q['avg']:.0f})"
+                                       for s, q in zip(sl.ARENA, pick)) + f" · {total:.0f}/{cap} · previstos {sum(q.get('proj') or 0 for q in pick):.0f}"
                + (f" · amb menys del 80%: {', '.join(low)}" if low else "") + (" · ⚔️ rivals" if any(q.get("rivals") for q in pick) else ""))
         cards_ = {q["card"] for q in pick}
         used |= cards_
