@@ -39,11 +39,13 @@ def play(dry=False):
         for floor in (8000, 7000, 6000, 5000, 4000, 3000, 2000):
             pool = [q for q in sl.cards(lb, floor=floor, rarities=rars, skip=arena_busy | used)
                     if not (q["girona"] and gcfg.get("girona_arenas"))]  # el Girona, reservat per a les Arenes del David
-            sl.FLAT[0] = True
+            # (16/12, el David: «fes-ho com tu creguis que és millor») amb un límit tan just (240) es fa la cerca
+            # completa: la combinació de més impacte → punts previstos → mitjana que hi cap (no només canvis d'un en un)
+            sl.FLAT[0] = True; full = sl.ARENA_FULL; sl.ARENA_FULL = True
             try:
                 pick = sl.build(pool, sl.ARENA, cap, "avg", hard=True)
             finally:
-                sl.FLAT[0] = False
+                sl.FLAT[0] = False; sl.ARENA_FULL = full
             if pick and not sl.bonus_bad(pick, cap, "avg", True):
                 break
             pick = None
