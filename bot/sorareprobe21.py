@@ -1,18 +1,17 @@
-"""Prova (16/12): competicions de la jornada UPCOMING (busca «Jersey Lovers») i les seves regles."""
+"""Prova (16/12): regles de les competicions «skin» de la jornada UPCOMING (Jersey Lovers?)."""
 import json
 from bot.sorare import gql, token
-Q = """query { so5 { so5Fixture(sport: FOOTBALL, type: UPCOMING, eventType: CLASSIC) { slug gameWeek cutOffDate
-  so5Leaderboards { id slug displayName mainRarityType isArena canCompose { value } format { title } %s } } } }"""
-fx = gql(Q % "", token=token())["so5"]["so5Fixture"]
-print("PROBE GW", fx["gameWeek"], fx["cutOffDate"])
-for l in fx["so5Leaderboards"]:
-    if not l["isArena"]:
-        print("LB", l["slug"], "|", l["displayName"], "|", l["mainRarityType"], "|", l["format"]["title"], "|", (l.get("canCompose") or {}).get("value"))
-for extra in ("rules { __typename }", "displayedTypedRules { __typename }", "so5LeaderboardRules { __typename }", "description", "rewardsConfig { __typename }",
-              "displayedRules { __typename }", "eligibilityRules { __typename }", "so5LeaderboardType", "seasonality", "trainingCenter",
-              "rarityLimits { __typename }", "lineupRules { __typename }"):
+Q = """query { so5 { so5Fixture(sport: FOOTBALL, type: UPCOMING, eventType: CLASSIC) { gameWeek
+  so5Leaderboards { slug displayName %s } } } }"""
+def run(extra):
     try:
         d = gql(Q % extra, token=token())["so5"]["so5Fixture"]["so5Leaderboards"]
-        print("OK", extra, json.dumps([x for x in d if "jersey" in (x["slug"] + x["displayName"]).lower()][:2])[:1500])
+        for x in d:
+            if "skin" in x["slug"] or "division-1" in x["slug"]:
+                print("OK", extra[:40], "|", json.dumps(x, ensure_ascii=False)[:3000])
     except Exception as e:
-        print("ERR", extra, str(e)[:300])
+        print("ERR", extra[:60], str(e)[:400])
+for e in ("description so5LeaderboardType seasonality trainingCenter", "rules { __typename }", "displayedRules { __typename }",
+          "rules { id }", "rules { __typename ... on So5Rules { __typename } }", "displayedRules { title description }",
+          "rules { title description }", "so5LeaderboardGroup { slug displayName }", "iconUrl svgLogoUrl", "rarityType"):
+    run(e)
