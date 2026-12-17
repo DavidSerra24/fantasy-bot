@@ -72,7 +72,10 @@ def restart_hold(sport, mode, st, now=None):
     # (13/12, el David: amb 4 alineacions com a molt al dia, «pot esperar a reiniciar fins a les 7:30 del matí, per si
     # hi ha revisions») sempre s'espera fins a les 7:30 següents a l'últim partit (abans, si quedaven partits aquell dia,
     # es reiniciava de seguida, i si no, a les 8:00)
-    end = max(max(ds), now).astimezone(MAD)
+    # (17/12) error: abans era max(últim partit, ara) i, passades les 7:30, l'espera es movia sempre a l'endemà (el Set NBA
+    # perdut el 16/12 no es va reiniciar mai i no es van fer els partits de la matinada del 17/12). Ara: les 7:30
+    # següents al final de l'últim partit (inici + 3 h)
+    end = (max(ds) + dt.timedelta(hours=3)).astimezone(MAD)
     rel = end.replace(hour=7, minute=30, second=0, microsecond=0)
     if rel <= end:
         rel += dt.timedelta(days=1)
