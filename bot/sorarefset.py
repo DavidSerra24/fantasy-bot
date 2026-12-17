@@ -389,6 +389,9 @@ def run(dry=False, focus=None):
             try:
                 claim_step(st, mode)
                 rep.append(f"🎁 {label}: nivell {st['level'] + 1} superat, recompensa reclamada")
+                if mode == "CAREER":
+                    from bot.setmode import release_on_claim
+                    release_on_claim("FOOTBALL", st)
             except Exception as e:
                 rep.append(f"⚠️ {label}: no he pogut reclamar ({str(e)[:150]})")
             b = gql_step({"m": mode})["currentUser"]["setBoard"]; st = b["myCurrentStep"]

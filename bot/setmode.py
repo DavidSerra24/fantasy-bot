@@ -139,3 +139,29 @@ def note_new(sport, day, step_id, n=1):
     for k in sorted(s_)[:-7]:
         s_.pop(k)
     save_json("set_daily.json", d)
+
+
+def release_on_claim(sport, st, now=None):
+    """(17/12, error: el nivell 2 tenia una alineació per al 17/12, feta el 14/12, i es va reclamar abans que es jugués;
+    el 17/12 va quedar lligat al nivell 2 i el nivell 3 no va poder fer cap alineació) en reclamar un nivell, els dies
+    (d'avui en endavant) lligats a aquell nivell que encara no ha jugat cap partit queden lliures per al nivell següent."""
+    from bot.web import load_json, save_json
+    now = now or dt.datetime.now(dt.timezone.utc)
+    d = load_json("set_daily.json", {}) or {}
+    s_ = d.get(sport) or {}
+    today = gday(now)
+    starts = {}
+    for l in st.get("myLineups") or []:
+        ds = [dt.datetime.fromisoformat(a["game"]["date"].replace("Z", "+00:00")) for a in (l or {}).get("taskAppearances") or []
+              if a and a.get("game")]
+        if ds:
+            starts.setdefault(gday(min(ds)), []).append(min(ds))
+    changed = False
+    for day in list(s_):
+        rec = s_[day]
+        if isinstance(rec, dict) and rec.get("step") == st["id"] and day >= today:
+            if not any(t <= now for t in starts.get(day, [])):
+                s_.pop(day); changed = True
+                print(f"::notice title=Set {sport}::el dia {day} queda lliure per al nivell següent (el nivell reclamat no hi havia jugat)")
+    if changed:
+        save_json("set_daily.json", d)
