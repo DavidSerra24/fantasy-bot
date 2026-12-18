@@ -79,6 +79,40 @@ def split_comp(text):
     return None, t
 
 
+def _set_jornada(pg, j):
+    """(18/12) la quiniela de Predicted11 obre la darrera jornada (p. ex. la 24 de LaLiga); les altres es trien al selector
+    `#jornada-select` (TomSelect)."""
+    pg.evaluate("""(j) => { const s = document.getElementById('jornada-select'); if (!s) return;
+        if (s.tomselect) s.tomselect.setValue(String(j)); else { s.value = String(j); s.dispatchEvent(new Event('change', {bubbles: true})); } }""", j)
+    pg.wait_for_timeout(3500)
+
+
+def pick_jornada(pg, picks):
+    """Jornada del selector on encaixen més partits (només si a la que s'obre no hi encaixen tots). Torna el número o None."""
+    from bot.web import inject
+    inject(pg, "p11")
+    n0 = len(pg.evaluate("(p) => __p11.quiniela(p, true, true)", picks))
+    if n0 >= len(picks):
+        return None
+    opts = pg.evaluate("() => [...document.querySelectorAll('#jornada-select option')].map(o => o.value)")
+    best = (n0, None)
+    for j in opts:
+        try:
+            _set_jornada(pg, j)
+            inject(pg, "p11")
+            n = len(pg.evaluate("(p) => __p11.quiniela(p, true, true)", picks))
+        except Exception:
+            n = 0
+        if n > best[0]:
+            best = (n, j)
+        if n >= len(picks):
+            break
+    if best[1]:
+        _set_jornada(pg, best[1])
+        print(f"::notice title=quiniela::jornada {best[1]} ({best[0]}/{len(picks)} partits)")
+    return best[1]
+
+
 def run(comp, text="", remind=None, clear=None):
     """Omple (o només llegeix) la quiniela. remind = text del tancament: només avisa per Telegram si està buida."""
     from playwright.sync_api import sync_playwright  # aquí dins: el planificador importa aquest mòdul sense navegador
@@ -106,6 +140,7 @@ def run(comp, text="", remind=None, clear=None):
         url = f"{BASE}{comp}/quiniela"
         pg.goto(url, wait_until="domcontentloaded")
         pg.wait_for_timeout(2500)
+        jor = pick_jornada(pg, picks) if picks and remind is None else None
         inject(pg, "p11")
         log = []
         if picks:
@@ -113,6 +148,8 @@ def run(comp, text="", remind=None, clear=None):
             pg.wait_for_timeout(5000)
             pg.goto(url, wait_until="domcontentloaded")
             pg.wait_for_timeout(2500)
+            if jor:
+                _set_jornada(pg, jor)
         st = state(pg)
         # (7/12) partits d'una altra competició enviats junts (els aplaçats de LaLiga i LaLiga 2 amb la Champions): els que
         # no hi són es proven a les quinieles de les altres competicions
