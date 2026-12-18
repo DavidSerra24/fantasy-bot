@@ -113,7 +113,7 @@ def play(dry=False):
         cards_ = {q["card"] for q in pick}
         used |= cards_
         IMG.append(sl.img_card(f"Jersey Lovers · {lb['displayName'].strip()}", pick, c, sl.ARENA, subtitle=f"mitjanes {total:.0f}/{cap}",
-                               tag="Jersey", tag_col="#a855f7", gw=fx.get("gameWeek", ""), num="ALINEACIÓ #01"))
+                               tag="Jersey", tag_col="#a855f7", gw=fx.get("gameWeek", ""), num="ALINEACIÓ #01", starters=False))
         have = next((l for l in lus if l["so5Leaderboard"]["slug"] == lb["slug"]), None)
         if have and {a["anyCard"]["slug"] for a in have["so5Appearances"]} == cards_ and \
                 next((a["anyCard"]["slug"] for a in have["so5Appearances"] if a["captain"]), None) == c["card"]:

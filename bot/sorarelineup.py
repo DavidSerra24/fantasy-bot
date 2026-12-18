@@ -454,7 +454,7 @@ def _when_txt(q):
         return ""
 
 
-def img_card(title, pick, cap, slots=CLASSIC, subtitle="", footer="", tag="", tag_col="#2563eb", gw="", num=""):
+def img_card(title, pick, cap, slots=CLASSIC, subtitle="", footer="", tag="", tag_col="#2563eb", gw="", num="", starters=True):
     """Targeta per a la imatge de Telegram (bot/tgimg.py)."""
     from bot.tgimg import card, player
     ps = []
@@ -462,7 +462,8 @@ def img_card(title, pick, cap, slots=CLASSIC, subtitle="", footer="", tag="", ta
         sub = " · ".join(x for x in ((q.get("club") or "")[:17], _when_txt(q)) if x)
         # marc taronja només als que s'enfronten de debò amb un altre de l'alineació (mateix partit, club diferent)
         riv = any(o is not q and q.get("game") and o.get("game") == q.get("game") and o.get("club") != q.get("club") for o in pick)
-        conf = q.get("tier") == 0 and slots == ARENA
+        # (18/12) a Jersey Lovers (també 5 caselles) el tier 0 és ≥80%, no titular confirmat: starters=False
+        conf = starters and q.get("tier") == 0 and slots == ARENA
         # l'Extra es dibuixa a la línia de la seva posició (decisió del David, 11/11: «porter, dos defenses, 3 mitjos i un davanter»)
         # (17/12, el David: «el PS al costat de la lletra d'impacte, com als Set») lletra + punts previstos de Sorare
         badge = (q.get("grade") or "?") + (f" {q['proj']:.0f}" if q.get("proj") else "")
