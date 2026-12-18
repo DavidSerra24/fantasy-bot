@@ -1481,6 +1481,9 @@ def run(mode="dry", live=False):
                     if not (girona_rare_allstar if rarity == "rare" else gir_ok):
                         pool2 = [q for q in pool2 if not q["girona"] or q.get("gspare")]  # (3/12) Girona amb ≥3 cartes
                     pick = build(pool2, CLASSIC)
+                    if one_short and n0 >= 1:
+                        from collections import Counter as _C
+                        print(f"::notice title=ASR dbg::franja {floor}: {dict(_C(q['pos'] for q in pool2))} → {'sí' if pick else 'no'}")
                     if pick and one_short and n0 >= 1 and sum(1 for q in pick if q.get("tier")) > 1:
                         print(f"::notice title=All Star Rare extra::franja {floor}: en falten més d'1 del ≥80%: "
                               + ", ".join(f"{q['name']} ({q['pos'][:3]}, {80 - 10 * q['tier']}%)" for q in pick if q.get("tier")))
