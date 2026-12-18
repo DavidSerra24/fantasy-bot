@@ -1480,15 +1480,17 @@ def run(mode="dry", live=False):
                              if rp_ or q["player"] not in used[rarity]]
                     if not (girona_rare_allstar if rarity == "rare" else gir_ok):
                         pool2 = [q for q in pool2 if not q["girona"] or q.get("gspare")]  # (3/12) Girona amb ≥3 cartes
+                    if one_short and n0 >= 1 and floor < 8000:
+                        # (18/12) les extres d'All Star Rare: els de menys del 80% només a la posició on no n'hi ha prou del
+                        # ≥80% (p. ex. un migcampista del 40%); la resta, tots del ≥80%
+                        hi_ = [q for q in pool2 if not q.get("tier")]
+                        need = {"Goalkeeper": 1, "Defender": 2, "Midfielder": 2, "Forward": 1}
+                        short = {ps for ps, k in need.items() if sum(1 for q in hi_ if q["pos"] == ps) < k}
+                        pool2 = hi_ + [q for q in pool2 if q.get("tier") and q["pos"] in short]
                     pick = build(pool2, CLASSIC)
-                    if one_short and n0 >= 1:
-                        from collections import Counter as _C
-                        rep.append(f"ASRDBG franja {floor}: {dict(_C(q['pos'] for q in pool2))} → {'sí' if pick else 'no'}")
                     if pick and one_short and n0 >= 1 and sum(1 for q in pick if q.get("tier")) > 1:
-                        rep.append(f"ASRDBG2 franja {floor}: en falten més d'1 del ≥80%: "
-                              + ", ".join(f"{q['name']} ({q['pos'][:3]}, {80 - 10 * q['tier']}%)" for q in pick if q.get("tier")))
-                        pick = None  # (18/12) les extres d'All Star Rare: com a molt 1 jugador de menys del 80%
-                        break
+                        pick = None  # com a molt 1 jugador de menys del 80%
+                        continue
                     if pick:
                         dup_ = {q["player"] for q in pick} & used[rarity]
                         cap = captain(pick)
