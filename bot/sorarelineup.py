@@ -1483,9 +1483,9 @@ def run(mode="dry", live=False):
                     pick = build(pool2, CLASSIC)
                     if one_short and n0 >= 1:
                         from collections import Counter as _C
-                        print(f"::notice title=ASR dbg::franja {floor}: {dict(_C(q['pos'] for q in pool2))} → {'sí' if pick else 'no'}")
+                        rep.append(f"ASRDBG franja {floor}: {dict(_C(q['pos'] for q in pool2))} → {'sí' if pick else 'no'}")
                     if pick and one_short and n0 >= 1 and sum(1 for q in pick if q.get("tier")) > 1:
-                        print(f"::notice title=All Star Rare extra::franja {floor}: en falten més d'1 del ≥80%: "
+                        rep.append(f"ASRDBG2 franja {floor}: en falten més d'1 del ≥80%: "
                               + ", ".join(f"{q['name']} ({q['pos'][:3]}, {80 - 10 * q['tier']}%)" for q in pick if q.get("tier")))
                         pick = None  # (18/12) les extres d'All Star Rare: com a molt 1 jugador de menys del 80%
                         break
