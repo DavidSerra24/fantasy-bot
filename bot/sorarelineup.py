@@ -1464,7 +1464,10 @@ def run(mode="dry", live=False):
             # (11/11) jornada en joc (All Star de seleccions): si no surt amb ≥80%, també amb menys i amb rivals ("Endavant")
             maxed = (rare_max and rarity == "rare") or (lim_max and rarity == "limited")
             one = rarity == "limited" and bool(gcfg.get("limited_min"))  # 17/11: «vull completar mínim una» (All Star Limited)
-            while (n == 0 or (maxed and n < (lim_n if rarity == "limited" else 4))) and allstar and (rarity == "rare" or live or maxed or one):
+            # (18/12, el David: «per 1 jugador que ens falta no la deixarem de fer») All Star Rare: després de la primera, se
+            # n'hi fan més (fins a 4) si només hi falta 1 jugador del ≥80%: aquella casella, amb el de més % que hi hagi
+            one_short = rarity == "rare" and allstar and not maxed
+            while (n == 0 or (maxed and n < (lim_n if rarity == "limited" else 4)) or (one_short and n < 4)) and allstar and (rarity == "rare" or live or maxed or one):
                 # All Star Rare: si no hi ha prou jugadors amb ≥80%, s'agafen els de més % (70%, 60%…), per impacte (el David, 3/11);
                 # amb rare_max (13/11), així fins a 4 alineacions
                 n0 = n
@@ -1478,6 +1481,9 @@ def run(mode="dry", live=False):
                     if not (girona_rare_allstar if rarity == "rare" else gir_ok):
                         pool2 = [q for q in pool2 if not q["girona"] or q.get("gspare")]  # (3/12) Girona amb ≥3 cartes
                     pick = build(pool2, CLASSIC)
+                    if pick and one_short and n0 >= 1 and sum(1 for q in pick if q.get("tier")) > 1:
+                        pick = None  # (18/12) les extres d'All Star Rare: com a molt 1 jugador de menys del 80%
+                        break
                     if pick:
                         dup_ = {q["player"] for q in pick} & used[rarity]
                         cap = captain(pick)
