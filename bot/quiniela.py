@@ -95,7 +95,7 @@ def pick_jornada(pg, picks):
     if n0 >= len(picks):
         return None
     opts = pg.evaluate("() => [...document.querySelectorAll('#jornada-select option')].map(o => o.value)")
-    best = (n0, None)
+    best, last = (n0, None), None
     for j in opts:
         try:
             _set_jornada(pg, j)
@@ -105,10 +105,12 @@ def pick_jornada(pg, picks):
             n = 0
         if n > best[0]:
             best = (n, j)
+        last = j
         if n >= len(picks):
             break
-    if best[1]:
+    if best[1] and best[1] != last:
         _set_jornada(pg, best[1])
+    if best[1]:
         print(f"::notice title=quiniela::jornada {best[1]} ({best[0]}/{len(picks)} partits)")
     return best[1]
 
