@@ -30,6 +30,15 @@ def best_name(full, names):
     return best if bs >= 60 else None
 
 
+def first_ok(a, b):
+    """(19/12, Tommy Fernández ≠ Víctor Fernández) noms de pila compatibles: mateixa inicial (Kike = Quique compta)."""
+    def fn(x):
+        t = norm(x)
+        return (t[0] if len(t) >= 2 else "").replace("qu", "k").replace("c", "k")
+    fa, fb = fn(a), fn(b)
+    return not fa or not fb or fa[0] == fb[0]
+
+
 def same_name(a, b):
     """Mateix nom sense dubte: idèntic sense accents, o inicial + cognom igual («R. Jureskin» = Roko Jureskin)."""
     ta, tb = norm(a), norm(b)
@@ -130,6 +139,8 @@ def assign(players, entries, field="src"):
         # confirmats: pel buscador del Mister (state/mister_alias.json, id → nom) o pel David (/mister A = B)
         conf = load_json("mister_names.json", {}).get(p["name"])
         byid = load_json("mister_alias.json", {}).get(str(p.get("pid")))
+        if byid and not first_ok(p["name"], byid):  # àlies del buscador amb un altre jugador (es treu a resolve_by_search)
+            byid = None
         if conf and conf.lower() == "no":
             n = None
         elif conf or byid:

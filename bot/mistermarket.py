@@ -201,6 +201,13 @@ def resolve_by_search(pg, players, entries, field, report, ask=True):
         pool = [e for e in entries if sources.team_ok(q["team"], e["key"]) and (e["name"], e["key"]) not in used]
         if not pool:
             continue  # la font no té l'equip
+        # (19/12, error: «Tommy Fernández» (Valladolid) relacionat amb Víctor Fernández de SorareInside perquè el
+        # buscador del Mister, amb el cognom sol, el treia entre els resultats) els noms de pila han de ser compatibles
+        # (mateixa inicial, o Kike/Quique): si no, no es relaciona, i els àlies antics que no ho compleixen s'esborren
+        _compat = sources.first_ok
+        qn = q.get("name") or q.get("short") or ""
+        if alias.get(str(q["pid"])) and not _compat(qn, alias[str(q["pid"])]):
+            report.append(f"↩️ {q.get('short') or qn}: trec la relació amb «{alias.pop(str(q['pid']))}» (és un altre jugador)")
         hit = next((e for e in pool if e["name"] == alias.get(str(q["pid"]))), None)
         # primer els de la font amb el mateix cognom (Kike Ribes = Quique Ribes): només se'n proven 5 al buscador
         _ln = lambda x: (list(sources.norm(x)) or [""])[-1]
@@ -213,6 +220,8 @@ def resolve_by_search(pg, players, entries, field, report, ask=True):
             try:
                 same = _ln(e["name"]) == _ln(q.get("name") or q.get("short") or "")
                 # «Quique Ribes» no surt al buscador si el Mister li diu «Kike Ribes»: amb el mateix cognom, també pel cognom sol
+                if not _compat(qn, e["name"]):
+                    continue
                 if str(q["pid"]) in search_ids(pg, e["name"])[:6] or (same and str(q["pid"]) in search_ids(pg, e["name"].split()[-1])[:10]):
                     hit = e
                     break
