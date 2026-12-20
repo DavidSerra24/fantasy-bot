@@ -162,7 +162,8 @@ def cards(lb, floor=8000, rarities=None, skip=()):
 # jugador del primer partit sigui titular confirmat (ready). Abans (8/11) s'omplien primer amb titulars confirmats i
 # entraven defenses D (Gmeiner) davant de B o C.
 FLAT = [False]
-ARENA_FULL = False  # cerca completa de les Arenes (12/12); el David, 13/12: millor com el Pro
+ARENA_FULL = False  # (antic) cerca completa només a les Arenes automàtiques (12/12–13/12)
+FULL = True  # (20/12) cerca completa a totes les alineacions
 
 
 def _tier(q):
@@ -230,61 +231,118 @@ def _build(pool, slots, cap=CAP, avg="avg", hard=False):
     if not all(pick):
         return None
     pick = fit_bonus(pick, pool, slots, cap, avg, hard)
-    # (12/12, el David: Arena d'Ali Yanar, mitjana 90, amb tres D quan tenia C lliures) a les Arenes automàtiques, la
-    # combinació de més impacte que compleix el límit de 260 (cerca completa); els canvis d'un en un de fit_bonus no
-    # sempre la troben
-    # (13/12, el David: «Arenes igual que el Pro») desactivada: les Arenes es quadren com les Classic (fit_bonus)
-    if ARENA_FULL and FLAT[0] and hard and slots == ARENA and not any(q.get("tier", 0) < 0 for q in pool):
-        ex = _best_arena(pool, slots, cap, avg)
+    # (20/12, el David: «activa-ho per tot») cerca completa a totes les alineacions (Classic, Arenes, Jersey): la
+    # combinació de més impacte → punts previstos → mitjana que compleix el límit (i màx. 2 per club a les Classic).
+    # Abans (13/12–19/12) només canvis d'un en un o de dos en dos (fit_bonus), que no sempre trobaven la millor.
+    if FULL and not any(q.get("tier", 0) < 0 for q in pool):
+        ex = _best(pool, slots, cap, avg, hard, seed=pick)
         if ex and (not pick or bonus_bad(pick, cap, avg, hard) or _akey(ex) > _akey(pick)):
             pick = ex
     return pick
 
 
 def _akey(pick):
-    return (sum(q["imp"] for q in pick), -sum(bool(q.get("dup")) or (q["gazza"] is not True and q["gazza"] >= 2) for q in pick),
+    # (20/12) primer, els menys jugadors de franja baixa (com order: tier), després impacte → punts previstos → mitjana
+    tl = [max(_tier(q), 0) for q in pick]
+    return (-sum(1 for t in tl if t), -sum(tl), sum(q["imp"] for q in pick),
+            -sum(bool(q.get("dup")) or (q["gazza"] is not True and q["gazza"] >= 2) for q in pick),
             sum(q.get("proj") or 0 for q in pick), sum(q.get("avg15") or q.get("avg") or 0 for q in pick))
 
 
-def _best_arena(pool, slots, cap, avg, limit=4.0):
-    """Cerca completa (amb poda) de l'Arena de més impacte → punts previstos → mitjana amb la suma de mitjanes ≤ cap,
-    sense rivals (segons RIVALS) ni jugadors repetits. None si no n'hi ha cap o si triga massa."""
+def _best(pool, slots, cap, avg, hard, seed=None, limit=3.0):
+    """Cerca completa (amb poda) de l'alineació de més impacte → punts previstos → mitjana que compleix el límit de la
+    suma de mitjanes (i, a les Classic, màx. 2 per club), sense rivals (segons RIVALS) ni jugadors repetits.
+    (20/12, el David, Jersey Lovers: Gross + Solís D a 235/240 quan hi havia Tresoldi + De Cuyper A + Moncayola a 240;
+    els canvis d'un en un de fit_bonus no sempre troben la millor). None si no n'hi ha cap o si triga massa."""
     import time as _t
     t0 = _t.time()
-    cands = [[q for q in order(pool) if fits(q, sl) and (sl != "Extra" or q["pos"] != "Goalkeeper")][:45] for sl in slots]
+    order_k = sorted(range(len(slots)), key=lambda k: slots[k] == "Extra")  # l'Extra l'última
+    sl_ = [slots[k] for k in order_k]
+    cands = [[q for q in order(pool) if fits(q, s_) and (s_ != "Extra" or q["pos"] != "Goalkeeper")][:45] for s_ in sl_]
     if not all(cands):
         return None
-    maximp = [max(q["imp"] for q in c) for c in cands]
+    clubcap = None if hard else 2
+    n = len(sl_)
+    zero = lambda q: max(_tier(q), 0)
+    # cota superior per casella (per podar): cada component del key, el millor possible
+    ub = [(max(-(1 if zero(q) else 0) for q in c), max(-zero(q) for q in c), max(q["imp"] for q in c), 0,
+           max(q.get("proj") or 0 for q in c), max(q.get("avg15") or q.get("avg") or 0 for q in c)) for c in cands]
+    rest = [tuple(sum(u[i] for u in ub[k:]) for i in range(6)) for k in range(n + 1)]
+    # cota de l'impacte amb el pressupost que queda (motxilla per caselles, sense rivals ni repetits): poda forta
+    import math as _m
+    B = int(_m.floor(cap)) + 1
+    U = [[0] * (B + 1) for _ in range(n + 1)]
+    for k in range(n - 1, -1, -1):
+        opts = {}
+        for q in cands[k]:
+            c_ = max(0, int(_m.floor(q[avg])))
+            opts[c_] = max(opts.get(c_, -1), q["imp"])
+        for b_ in range(B + 1):
+            v = -10 ** 6
+            for c_, im in opts.items():
+                if c_ <= b_ and U[k + 1][b_ - c_] > -10 ** 6:
+                    v = max(v, im + U[k + 1][b_ - c_])
+            U[k][b_] = v
     minavg = [min(q[avg] for q in c) for c in cands]
+    restavg = [sum(minavg[k:]) for k in range(n + 1)]
     best = [None, None]
-    cur = []
+    if seed and all(seed) and not bonus_bad(seed, cap, avg, hard):
+        best[0], best[1] = _akey(seed), list(seed)
+    cur, part, clubs = [], [0, 0, 0, 0, 0, 0], {}
+    cnt = [0]
 
-    def dfs(k, imp, tot):
-        if _t.time() - t0 > limit:
+    def dfs(k, tot):
+        cnt[0] += 1
+        if cnt[0] % 2000 == 0 and _t.time() - t0 > limit:
             raise TimeoutError
-        if k == len(slots):
+        if k == n:
             key = _akey(cur)
             if best[0] is None or key > best[0]:
                 best[0], best[1] = key, list(cur)
             return
-        if tot + sum(minavg[k:]) > cap:
+        bi = U[k][max(0, min(B, int(_m.floor(cap - tot))))]
+        if bi < -10 ** 5:
             return
-        if best[0] is not None and imp + sum(maximp[k:]) < best[0][0]:
-            return
-        for q in cands[k]:
+        if best[0] is not None:
+            bnd = [part[i] + rest[k][i] for i in range(6)]
+            bnd[2] = part[2] + min(bi, rest[k][2])
+            if tuple(bnd) <= best[0]:
+                return
+        prev = cands[k - 1].index(cur[-1]) if k and sl_[k - 1] == sl_[k] and sl_[k] != "Extra" else -1
+        for i, q in enumerate(cands[k]):
+            if i <= prev:
+                continue  # dues caselles iguals (2 DEF, 2 MIG): cada parella una sola vegada
+            if tot + q[avg] + restavg[k + 1] > cap:
+                continue
+            if clubcap and clubs.get(q["club"], 0) >= clubcap:
+                continue
             if any(o["player"] == q["player"] or faces(q, o) for o in cur):
                 continue
-            if tot + q[avg] + sum(minavg[k + 1:]) > cap:
-                continue
+            z = zero(q)
+            d = (-(1 if z else 0), -z, q["imp"], 0, q.get("proj") or 0, q.get("avg15") or q.get("avg") or 0)
+            for j in range(6):
+                part[j] += d[j]
             cur.append(q)
-            dfs(k + 1, imp + q["imp"], tot + q[avg])
+            clubs[q["club"]] = clubs.get(q["club"], 0) + 1
+            dfs(k + 1, tot + q[avg])
+            clubs[q["club"]] -= 1
             cur.pop()
+            for j in range(6):
+                part[j] -= d[j]
     try:
-        dfs(0, 0, 0)
+        dfs(0, 0)
     except TimeoutError:
-        print("::warning title=arena::cerca completa massa llarga; em quedo la de canvis d'un en un")
+        print(f"::warning title=alineació::cerca completa massa llarga ({len(slots)} caselles); em quedo la de canvis d'un en un")
         return None
-    return best[1]
+    if best[1] is None:
+        return None
+    out = [None] * len(slots)
+    for j, k in enumerate(order_k):
+        out[k] = best[1][j]
+    return out
+
+
+_best_arena = lambda pool, slots, cap, avg, limit=4.0: _best(pool, slots, cap, avg, True, limit=limit)
 
 
 def bonus_bad(pick, cap, avg, hard):
