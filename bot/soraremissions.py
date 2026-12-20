@@ -335,9 +335,14 @@ def claim_done(rep):
         except Exception as e:
             rep.append(f"⚠️ reclamar {sport}: {str(e)[:150]}")
             continue
+        seen_ = set()  # (20/12) la mateixa missió pot sortir a myTasks i a setPlayTasks: es reclamava dues vegades
         for t in (d["taskGroup"]["myTasks"] or []) + (d["setPlayTasks"] or []):
             if t.get("aasmState") != "COMPLETED" or not t.get("id"):
                 continue
+            tid_ = t["id"].split(":")[-1]
+            if tid_ in seen_:
+                continue
+            seen_.add(tid_)
             kinds = {r.get("__typename") for r in t.get("rewardConfigs") or []}
             if any("Pack" in k for k in kinds):  # sobre («The 100 Club», CardPacksRewardConfig): l'obre el David (26/11)
                 left = load_json("sorare_left_rewards.json", []) or []
