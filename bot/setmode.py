@@ -75,11 +75,13 @@ def restart_hold(sport, mode, st, now=None):
     # (17/12) error: abans era max(últim partit, ara) i, passades les 7:30, l'espera es movia sempre a l'endemà (el Set NBA
     # perdut el 16/12 no es va reiniciar mai i no es van fer els partits de la matinada del 17/12). Ara: les 7:30
     # següents al final de l'últim partit (inici + 3 h)
+    # (22/12) error: l'últim partit de l'NBA era a les 4:30 (Madrid); inici + 3 h = 7:30 just i l'espera passava a les 7:30
+    # de l'endemà (es perdia un dia sencer). Ara: les 7:30 que tanquen el dia de partits (gday) de l'últim partit; si el
+    # partit encara no s'ha acabat (inici + 3 h), fins aleshores
     end = (max(ds) + dt.timedelta(hours=3)).astimezone(MAD)
-    rel = end.replace(hour=7, minute=30, second=0, microsecond=0)
-    if rel <= end:
-        rel += dt.timedelta(days=1)
-    rel = rel.astimezone(dt.timezone.utc)
+    d0 = dt.date.fromisoformat(gday(max(ds))) + dt.timedelta(days=1)
+    rel = dt.datetime(d0.year, d0.month, d0.day, 7, 30, tzinfo=MAD)
+    rel = max(rel, end).astimezone(dt.timezone.utc)
     if now < rel:
         if hold.get(key) != rel.isoformat():
             hold[key] = rel.isoformat()
