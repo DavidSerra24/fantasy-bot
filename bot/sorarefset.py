@@ -122,7 +122,7 @@ def candidates(step_id, now, used_cards, locked_players, squad=False):
                 g = (((pl.get("activeClub") or {}).get("upcomingGames")) or [None])[0]
                 if not g or not (now < D(g["date"]) < now + dt.timedelta(hours=14)):
                     continue
-                if step_games and g["id"].split(":")[-1] not in step_games:
+                if g["id"].split(":")[-1] not in step_games:  # banc buit (tauler bloquejat): cap
                     continue
                 extra.append({"anyCard": {"slug": c["slug"], "xp": c.get("xp"), "pictureUrl": c.get("pictureUrl")},
                               "anyPlayer": {"slug": pl.get("slug"), "displayName": pl.get("displayName"), "avg": pl.get("avg"),
@@ -437,6 +437,9 @@ def _run(dry=False, focus=None):
             b = gql_step({"m": mode})["currentUser"]["setBoard"]; st = b["myCurrentStep"]
         if st["state"] in ("CLAIMABLE", "FAILED", "CLAIMED", "LOCKED"):
             continue
+        if "LOCKED" in (st.get("state") or ""):  # (26/12) PRE_MATCHDAY_LOCKED: el tauler encara no deixa fer alineacions
+            rep.append(f"ℹ️ {label} ({b.get('title')}, nivell {st['level'] + 1}): bloquejat fins que s'obri la jornada ({st['state']})")
+            continue
         rules = {r["key"]: r for r in st.get("displayedTypedRules") or []}
         slots = [a for a in (rules.get("Appearances") or {}).get("appearances") or [] if not a.get("sub")]
         lineups = [l for l in st.get("myLineups") or [] if l and l.get("taskAppearances")]
@@ -461,7 +464,8 @@ def _run(dry=False, focus=None):
         cands = candidates(st["id"], now, used_cards, locked_players, squad=mode == "SQUAD")
         # (26/12) cartes que Sorare rebutja en aquest tauler («No se encontró puntuación para <carta>»: Trafford 2026,
         # afegida de les cartes que el banc amaga, al tauler d'equip): fora
-        bad_ = set((load_json("set_badcards.json", {}) or {}).get(mode, []))
+        bc_ = (load_json("set_badcards.json", {}) or {}).get(mode2 := mode + "2", {})  # {carta: quan}; val 12 h
+        bad_ = {k for k, v in bc_.items() if now - dt.datetime.fromisoformat(v) < dt.timedelta(hours=12)}
         cands = [q for q in cands if q["card"] not in bad_]
         if mode == "CAREER":  # (10/12) hores de partit dels candidats: comprovacions de nivell superat just abans
             kick_slots |= {q["date"].astimezone(dt.timezone.utc).isoformat() for q in cands if q.get("ok")}
@@ -595,7 +599,7 @@ def _run(dry=False, focus=None):
                     m_ = _re.search(r"(?:puntuaci[oó]n para|score found for)\s+(\S+)", str(e))
                     if m_:  # (26/12) carta sense puntuació en aquest tauler: es recorda i es refà a la propera passada
                         bc = load_json("set_badcards.json", {}) or {}
-                        bc[mode] = sorted(set(bc.get(mode, [])) | {m_.group(1)})
+                        bc.setdefault(mode + "2", {})[m_.group(1)] = dt.datetime.now(dt.timezone.utc).isoformat()
                         save_json("set_badcards.json", bc)
                         RETRY_SOON.append(mode)
                     nxt.append(job)
