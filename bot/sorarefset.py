@@ -105,6 +105,9 @@ def candidates(step_id, now, used_cards, locked_players, squad=False):
     # i entren com la resta (sense punts previstos: només si surten titulars a l'onze oficial o tenen el 80–90%)
     try:
         have = {n["anyCard"]["slug"] for n in all_}
+        # (26/12) només partits que el tauler admet (els del banc d'aquest pas): Trafford i Bizot (12:30Z) no tenien
+        # puntuació al tauler d'equip («No se encontró puntuación…»)
+        step_games = {g["anyGame"]["id"].split(":")[-1] for n in all_ for g in (n.get("eligiblePlayerGameScores") or []) if g and g.get("anyGame")}
         CQ = """query($after: String) { currentUser { cards(first: 100, after: $after, sport: FOOTBALL, rarities: [common]) {
           pageInfo { hasNextPage endCursor } nodes { slug xp pictureUrl anyPositions
             anyPlayer { slug displayName ... on Player { avg: averageScore(type: LAST_FIFTEEN_SO5_AVERAGE_SCORE) activeClub { slug
@@ -118,6 +121,8 @@ def candidates(step_id, now, used_cards, locked_players, squad=False):
                 pl = c.get("anyPlayer") or {}
                 g = (((pl.get("activeClub") or {}).get("upcomingGames")) or [None])[0]
                 if not g or not (now < D(g["date"]) < now + dt.timedelta(hours=14)):
+                    continue
+                if step_games and g["id"].split(":")[-1] not in step_games:
                     continue
                 extra.append({"anyCard": {"slug": c["slug"], "xp": c.get("xp"), "pictureUrl": c.get("pictureUrl")},
                               "anyPlayer": {"slug": pl.get("slug"), "displayName": pl.get("displayName"), "avg": pl.get("avg"),
@@ -374,7 +379,9 @@ def run(dry=False, focus=None):
     """(26/12) si Sorare rebutja una carta («No se encontró puntuación…»), es treu i es torna a fer de seguida."""
     RETRY_SOON.clear()
     r = _run(dry, focus)
-    if RETRY_SOON and not dry:
+    for _ in range(4):
+        if not RETRY_SOON or dry:
+            break
         RETRY_SOON.clear()
         print("::notice title=set futbol::carta rebutjada per Sorare; ho torno a fer sense ella")
         r = _run(dry, focus)
