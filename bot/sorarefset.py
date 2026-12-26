@@ -367,7 +367,21 @@ def claim_check():
         run()
 
 
+RETRY_SOON = []
+
+
 def run(dry=False, focus=None):
+    """(26/12) si Sorare rebutja una carta («No se encontró puntuación…»), es treu i es torna a fer de seguida."""
+    RETRY_SOON.clear()
+    r = _run(dry, focus)
+    if RETRY_SOON and not dry:
+        RETRY_SOON.clear()
+        print("::notice title=set futbol::carta rebutjada per Sorare; ho torno a fer sense ella")
+        r = _run(dry, focus)
+    return r
+
+
+def _run(dry=False, focus=None):
     """focus = hora (ISO) del primer partit d'unes alineacions: revisió final només d'aquelles (les altres es mantenen;
     decisió del David, 2/11). Sense focus (cada hora): es refan totes les que no han començat i s'omplen les que falten."""
     now = dt.datetime.now(dt.timezone.utc)
@@ -438,6 +452,10 @@ def run(dry=False, focus=None):
             rep.append(f"{label} ({b.get('title')}, nivell {st['level'] + 1}, objectiu {st['target']}, {len(locked)} en joc): totes en joc, res a revisar")
             continue
         cands = candidates(st["id"], now, used_cards, locked_players, squad=mode == "SQUAD")
+        # (26/12) cartes que Sorare rebutja en aquest tauler («No se encontró puntuación para <carta>»: Trafford 2026,
+        # afegida de les cartes que el banc amaga, al tauler d'equip): fora
+        bad_ = set((load_json("set_badcards.json", {}) or {}).get(mode, []))
+        cands = [q for q in cands if q["card"] not in bad_]
         if mode == "CAREER":  # (10/12) hores de partit dels candidats: comprovacions de nivell superat just abans
             kick_slots |= {q["date"].astimezone(dt.timezone.utc).isoformat() for q in cands if q.get("ok")}
         # partits del mateix dia (decisió del David, 8/11): només els del primer dia amb partits (hora de Madrid); les
@@ -566,6 +584,13 @@ def run(dry=False, focus=None):
                         ends.add((min(ds_, key=D), max(ds_, key=D)))
                 except Exception as e:
                     last_err[name] = str(e)[:200]
+                    import re as _re
+                    m_ = _re.search(r"(?:puntuaci[oó]n para|score found for)\s+(\S+)", str(e))
+                    if m_:  # (26/12) carta sense puntuació en aquest tauler: es recorda i es refà a la propera passada
+                        bc = load_json("set_badcards.json", {}) or {}
+                        bc[mode] = sorted(set(bc.get(mode, [])) | {m_.group(1)})
+                        save_json("set_badcards.json", bc)
+                        RETRY_SOON.append(mode)
                     nxt.append(job)
             if nxt and len(nxt) == len(pend):  # cap avenç: s'esborra una encallada (existent) i es crea de nou
                 # (14/12: les 4 encallades a les 21:11; abans només es mirava la primera de la llista i, si ja era una
