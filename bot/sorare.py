@@ -293,6 +293,7 @@ if __name__ == "__main__":
          "probe25": lambda: __import__("bot.sorareprobe25"),
          "probe26": lambda: __import__("bot.sorareprobe26"),
          "probe27": lambda: __import__("bot.sorareprobe27"),
+         "probe28": lambda: __import__("bot.sorareprobe28"),
          "probe18": lambda: __import__("bot.sorareprobe18"),
          "probe19": lambda: __import__("bot.sorareprobe19"),
          "xp": lambda: __import__("bot.sorarexp", fromlist=["run"]).run(go=False),
