@@ -6,7 +6,7 @@ sim = json.load(open("config/sim_allstar_gw742.json"))
 F = """query($s: String!) { anyPlayer(slug: $s) { displayName ... on Player { allPlayerGameScores(first: 5) { nodes { score
   anyGame { date statusTyped homeTeam { name } awayTeam { name } }
   ... on PlayerGameScore { anyPlayerGameStats { ... on PlayerGameStats { minsPlayed } } } } } } } }"""
-for i, lu in enumerate(sim["lineups"], 1):
+for i, lu in enumerate([], 1):
     for p in lu:
         try:
             d = gql(F, {"s": p["player"]}, token=tk)["anyPlayer"]
@@ -17,14 +17,13 @@ for i, lu in enumerate(sim["lineups"], 1):
             print("PROBE", i, p["name"], "ERR", str(e)[:150])
 QS = [
  """query($s: String!) { so5 { so5Leaderboard(slug: $s) { displayName so5LineupsCount
-   so5LineupsPaginated(first: 3) { nodes { score so5Rankings { ranking score } } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { displayName so5LineupsCount so5LineupsPaginated(first: 3) { nodes { score } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { displayName rewardsConfig { ... on So5RewardsConfig { ranges { from to } } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { displayName mySo5Lineups { score so5Rankings { ranking score eligibleForReward } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { displayName prizePool { __typename } } } }""",
+   so5LineupsPaginated(first: 1) { nodes { so5Rankings { ranking score } } } } } }""",
+ """query($s: String!) { so5 { so5Leaderboard(slug: $s) { rewardsConfig { __typename ... on So5RewardConfig { ranges { from to } } } } } }""",
+ """query($s: String!) { so5 { so5Leaderboard(slug: $s) { so5Rankings(first: 1, page: 120) { nodes { ranking score } } } } }""",
+ """query($s: String!) { so5 { so5Leaderboard(slug: $s) { so5RankingsPaginated(first: 1) { totalCount nodes { ranking score } } } } }""",
 ]
 for q in QS:
     try:
-        print("PROBE LB", json.dumps(gql(q, {"s": sim["lb"]}, token=tk))[:1500])
+        print("PROBE LB", json.dumps(gql(q, {"s": sim["lb"]}, token=tk))[:2500])
     except Exception as e:
         print("PROBE LB ERR", str(e)[:300])
