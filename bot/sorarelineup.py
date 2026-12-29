@@ -1569,6 +1569,35 @@ def run(mode="dry", live=False):
                     except Exception:
                         pass
                     break
+            # (29/12, el David: «dos alineacions més de Sorare Pro amb els dos Nicky Hogarth que tinc») gk_extra a
+            # config/sorare_gw.json: All Star Limited, una alineació extra per cada carta lliure d'aquell porter (forçat a
+            # porteria, encara que tingui poc %); la resta, com limited_max (baixant de franja fins a qualsevol %)
+            gx = gcfg.get("gk_extra") or {}
+            if gx and allstar and rarity == "limited" and not live:
+                for _k in range(int(gx.get("n", 1))):
+                    pick = None
+                    for floor in range(8000, -1, -1000):
+                        busy_ = {q["card"] for _, p_, _ in plan for q in p_}
+                        pool2 = [q for q in cards(lb, floor, rarities=rar_ok, skip=busy_)
+                                 if (q["player"] not in used[rarity] or gx["player"] in q["player"])]
+                        if not gir_ok:
+                            pool2 = [q for q in pool2 if not q["girona"] or q.get("gspare")]
+                        gk_ = [q for q in pool2 if q["pos"] == "Goalkeeper" and gx["player"] in q["player"]]
+                        if not gk_:
+                            continue
+                        pool2 = [q for q in pool2 if q["pos"] != "Goalkeeper"] + gk_[:1]
+                        pick = build(pool2, CLASSIC)
+                        if pick:
+                            break
+                    if not pick:
+                        rep.append(f"{lb['displayName']}: no surt l'alineació extra amb el porter {gx['player']}")
+                        break
+                    cap = captain(pick)
+                    n += 1; made += 1
+                    used[rarity] |= {q["player"] for q in pick if gx["player"] not in q["player"]}
+                    plan.append((lb, pick, cap))
+                    low = [q["name"] + f" ({80 - 10 * q['tier']}%)" for q in pick if q.get("tier")]
+                    rep.append(f"🃏 {lb['displayName']} #{n} (extra amb {gk_[0]['name']}{': ' + ', '.join(low) if low else ''}): {describe(pick, cap)} · {preview(lb, pick, cap)}")
             if n == 0:
                 rep.append(f"{lb['displayName']}: no hi ha prou jugadors amb ≥80% per a una alineació")
             elif n < 4 and not total:
