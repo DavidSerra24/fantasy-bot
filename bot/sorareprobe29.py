@@ -15,15 +15,22 @@ for i, lu in enumerate([], 1):
                   (n.get("anyPlayerGameStats") or {}).get("minsPlayed")) for n in ns])
         except Exception as e:
             print("PROBE", i, p["name"], "ERR", str(e)[:150])
-QS = [
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { rewardsConfig { __typename ... on So5RewardConfig { ranks { __typename fromRank toRank } } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { rewardsConfig { __typename ... on So5RewardConfig { ranks { __typename } } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { so5Rankings(first: 3) { nodes { ranking score } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { so5RankingsPaginated { totalCount nodes { ranking score } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { so5LineupsPaginated(first: 3, sortType: RANKING) { nodes { so5Rankings { ranking score } } } } } }""",
-]
-for q in QS:
+import base64
+q0 = """query($s: String!, $a: String) { so5 { so5Leaderboard(slug: $s) { so5RankingsPaginated(after: $a) { pageInfo { endCursor } nodes { ranking score } } } } }"""
+r = gql(q0, {"s": sim["lb"], "a": None}, token=tk)["so5"]["so5Leaderboard"]["so5RankingsPaginated"]
+c = r["pageInfo"]["endCursor"]
+print("PROBE cursor", c, base64.b64decode(c + "==").decode(errors="replace"))
+dec = base64.b64decode(c + "==").decode(errors="replace")
+import re
+for rank in (100, 250, 500, 1000, 2000, 3000, 5000, 8000, 10000):
+    cur = base64.b64encode(re.sub(r"\d+", str(rank - 1), dec, count=1).encode()).decode()
     try:
-        print("PROBE LB", json.dumps(gql(q, {"s": sim["lb"]}, token=tk))[:2500])
+        rr = gql(q0, {"s": sim["lb"], "a": cur}, token=tk)["so5"]["so5Leaderboard"]["so5RankingsPaginated"]["nodes"]
+        print("PROBE rank", rank, rr[:1])
     except Exception as e:
-        print("PROBE LB ERR", str(e)[:300])
+        print("PROBE rank ERR", rank, str(e)[:200])
+for q in ["""query($s: String!) { so5 { so5Leaderboard(slug: $s) { rewardsConfig { __typename } } } }"""]:
+    try:
+        print("PROBE RC", json.dumps(gql(q, {"s": sim["lb"]}, token=tk))[:800])
+    except Exception as e:
+        print("PROBE RC ERR", str(e)[:300])
