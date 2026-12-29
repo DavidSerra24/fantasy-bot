@@ -16,11 +16,11 @@ for i, lu in enumerate([], 1):
         except Exception as e:
             print("PROBE", i, p["name"], "ERR", str(e)[:150])
 QS = [
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { displayName so5LineupsCount
-   so5LineupsPaginated(first: 1) { nodes { so5Rankings { ranking score } } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { rewardsConfig { __typename ... on So5RewardConfig { ranges { from to } } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { so5Rankings(first: 1, page: 120) { nodes { ranking score } } } } }""",
- """query($s: String!) { so5 { so5Leaderboard(slug: $s) { so5RankingsPaginated(first: 1) { totalCount nodes { ranking score } } } } }""",
+ """query($s: String!) { so5 { so5Leaderboard(slug: $s) { rewardsConfig { __typename ... on So5RewardConfig { ranks { __typename fromRank toRank } } } } } }""",
+ """query($s: String!) { so5 { so5Leaderboard(slug: $s) { rewardsConfig { __typename ... on So5RewardConfig { ranks { __typename } } } } } }""",
+ """query($s: String!) { so5 { so5Leaderboard(slug: $s) { so5Rankings(first: 3) { nodes { ranking score } } } } }""",
+ """query($s: String!) { so5 { so5Leaderboard(slug: $s) { so5RankingsPaginated { totalCount nodes { ranking score } } } } }""",
+ """query($s: String!) { so5 { so5Leaderboard(slug: $s) { so5LineupsPaginated(first: 3, sortType: RANKING) { nodes { so5Rankings { ranking score } } } } } }""",
 ]
 for q in QS:
     try:
