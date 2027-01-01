@@ -76,6 +76,15 @@ GLISTS = {}  # (28/11) llistes per a les Arenes manuals del Girona: rar → (Gir
 SKIP_EXTRA = set()  # (jornada en joc) cartes ja posades a competicions tancades d'aquella jornada
 
 
+# (1/1/2027, el David: «Gazzaniga està sancionat i Krapyvtsov jugarà aquesta jornada i la que ve; has de reservar les
+# cartes per Arenes») el porter del Girona reservat per a les Arenes manuals; per jornada, `gk_reserve` a config/sorare_gw.json
+RES = ["gazzaniga"]
+
+
+def set_res(gw):
+    RES[0] = (gw_cfg(gw).get("gk_reserve") or "gazzaniga").lower()
+
+
 GAZZA_KEEP = 2  # Gazzaniga Limited reservats per a l'Arena manual del David (0 amb config/sorare_gw.json girona)
 
 
@@ -113,7 +122,7 @@ def cards(lb, floor=8000, rarities=None, skip=()):
     gcopies = {}
     for n in allc:
         c, p = n["anyCard"], n["anyPlayer"]
-        if "girona" in ((p.get("activeClub") or {}).get("name") or "").lower() and "gazzaniga" not in p["slug"] and \
+        if "girona" in ((p.get("activeClub") or {}).get("name") or "").lower() and RES[0] not in p["slug"] and \
                 (c["rarityTyped"].lower() in rarities if rarities else c["rarityTyped"].lower() == (lb["mainRarityType"] or "").lower()):
             gcopies[p["slug"]] = gcopies.get(p["slug"], 0) + 1
     for i, n in enumerate(allc):
@@ -130,7 +139,7 @@ def cards(lb, floor=8000, rarities=None, skip=()):
              "avg": n.get("avg10") or 0, "avg15": n.get("avg15") or 0, "idx": i,
              "grade": ((g.get("projection") or {}).get("grade")), "proj": (g.get("projection") or {}).get("score"),
              "game": game.get("id"), "gobj": game, "date": game.get("date"), "rival": next((t for t in teams if t and t != club), None),
-             "girona": "girona" in club.lower(), "gazza": "gazzaniga" in p["slug"], "tier": tier.get(c["slug"], 0), "pct": pct.get(c["slug"])}
+             "girona": "girona" in club.lower(), "gazza": RES[0] in p["slug"], "tier": tier.get(c["slug"], 0), "pct": pct.get(c["slug"])}
         q["imp"] = GRADE.get(q["grade"], -1)
         copies[q["player"]] = copies.get(q["player"], 0) + 1
         if q["gazza"]:
@@ -588,6 +597,7 @@ def sync(fx, plan, rep, only=None, live=False):
 
 
 def gk_watch(fx, rep):
+    set_res(fx.get("gameWeek"))
     """Porters Limited amb 20–70% de ser titulars (més del 10% i menys del 80%): es desen (state/sorare_gkwatch.json) perquè el planificador avisi
     1 h 15 min abans del seu partit i comprovi si són titulars (onze oficial de Sorare)."""
     from bot.web import save_json
@@ -609,6 +619,8 @@ def gk_watch(fx, rep):
                 if not g.get("id"):
                     continue
                 p = n["anyPlayer"]
+                if RES[0] in p["slug"]:  # (1/1/2027) el porter reservat per a les Arenes manuals del David: cap Arena automàtica
+                    continue
                 out[p["slug"]] = {"name": p["displayName"], "slug": p["slug"], "club": (p.get("activeClub") or {}).get("name"), "pct": label, "quiet": lo < 2000,
                                   "game": g["id"], "date": g["date"], "home": (g.get("homeTeam") or {}).get("name"), "away": (g.get("awayTeam") or {}).get("name")}
             if not d["pageInfo"]["hasNextPage"]:
@@ -717,6 +729,7 @@ def live_open(save=True):
     from bot.web import save_json
     try:
         fx = gql(FIXTURE_LIVE, token=token())["so5"]["so5Fixture"]
+        set_res(fx.get("gameWeek"))
     except Exception as e:
         print("::warning title=sorare jornada en joc::" + str(e)[:200])
         return None, []
@@ -783,6 +796,7 @@ def _gk_arena(gk, final=False):
     Retorna (lb, pick, cap, entry) o None."""
     import datetime as dt
     fx = gql(FIXTURE_SLUG, {"s": gk["fixture"]}, token=token())["so5"]["so5Fixture"]
+    set_res(fx.get("gameWeek"))
     arena = next((l for l in fx["so5Leaderboards"] if l["isArena"] and "beginner" in l["slug"]), None)
     if not arena:
         return None
@@ -816,7 +830,7 @@ def _gk_arena(gk, final=False):
             if not gkq or q["xp"] > gkq["xp"]:
                 gkq = q
             continue
-        if pos == "Goalkeeper" or D < now + dt.timedelta(minutes=10 if not final else 3) or q["girona"] or "gazzaniga" in p["slug"]:
+        if pos == "Goalkeeper" or D < now + dt.timedelta(minutes=10 if not final else 3) or q["girona"] or RES[0] in p["slug"]:
             continue  # el porter és el vigilat; partits ja començats (o a punt) fora; Girona i Gazzaniga: Arena manual del David
         xi = lineup_status(game, cache)
         if xi is not None:
@@ -921,6 +935,7 @@ def gk_arena_final(key):
             continue
         lb, pick, cap, entry = res
         fx_ = gql(FIXTURE_SLUG, {"s": v["gk"]["fixture"]}, token=token())["so5"]["so5Fixture"]
+        set_res(fx_.get("gameWeek"))
         if arena_room(fx_) <= 0:
             v["status"] = "skip"
             telegram(f"🏟️ Arena amb {v['gk']['name']}: no l'envio, ja tens les {gw_cfg(fx_.get('gameWeek')).get('arenas_max')} Arenes de la jornada.")
@@ -1265,6 +1280,7 @@ def _late_arenas(kind="prop", at=None):
     if not slug:
         return
     fx = gql(FIXTURE_SLUG, {"s": slug}, token=token())["so5"]["so5Fixture"]
+    set_res(fx.get("gameWeek"))
     if st.get("fx") != fx["slug"] or "asks" not in st:
         st = {"fx": fx["slug"], "asks": {}}
     asks = st["asks"]
@@ -1435,6 +1451,7 @@ def run(mode="dry", live=False):
         except Exception as e:
             ins_rep.append(f"⚠️ Pro / In Season: {type(e).__name__}: {str(e)[:200]}")
         fx = gql(FIXTURE, token=token())["so5"]["so5Fixture"]
+        set_res(fx.get("gameWeek"))
         save_json("sorare_fixture.json", {"slug": fx["slug"], "gw": fx["gameWeek"], "cutoff": fx["cutOffDate"]})
         lbs = [l for l in fx["so5Leaderboards"] if not l["isArena"] and classic(l)]
         if not dry:
@@ -1447,6 +1464,7 @@ def run(mode="dry", live=False):
         print("::warning title=sorare essència::" + str(e)[:300])
     rare_ess = essence.get("rare")
     gcfg = gw_cfg(fx.get("gameWeek"))
+    set_res(fx.get("gameWeek"))
     rare_max = bool(gcfg.get("rare_max"))  # 13/11: «All Star Rare el màxim d'alineacions, no tinc essència per a Arenes»
     lim_max = bool(gcfg.get("limited_max"))  # 13/11: «les màximes alineacions possibles a les dues rareses»
     gir_ok = bool(gcfg.get("girona"))  # 13/11: «es permeten jugadors del Girona, no faré cap Arena»
