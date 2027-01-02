@@ -221,7 +221,9 @@ def fill(sidata, source="mister", comp="laliga2", log=print):
     done = []
     for p, x, h, t in items:
         if p.get("ps") is None:
-            p["ps"] = int(round(min(hi, max(lo, a + b * x + c * h))))
+            v = min(hi, max(lo, a + b * x + c * h))
+            p["ps"] = int(round(v))
+            p["ps_x"] = round(v, 2)  # (2/1/2027) sense arrodonir, per desfer empats (Vilà ≈48,2 vs Escandell 48)
             p["ps_est"] = True
             done.append(f"{p['name']} ({t}) ≈{p['ps']}")
     msg = (f"PS estimat ({'Mister' if source == 'mister' else 'Fantasy✨'}, {comp}): PS = {a:.1f} + {b:.2f}·mitjana + {c:.1f} a casa "
