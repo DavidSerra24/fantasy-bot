@@ -1,15 +1,25 @@
-"""Diagnosi (2/1/2027): llista dels jocs actius de futbolfantasy.com (nom, tancament, ids) i el text de cada joc."""
+"""Diagnosi (2/1/2027): jocs actius de futbolfantasy.com sense títol conegut: text, caselles i regles."""
 from playwright.sync_api import sync_playwright
 from bot import ff
-from bot.web import login_futbolfantasy, new_context
+from bot.web import login_futbolfantasy, new_context, inject
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = new_context(b, "futbolfantasy").new_page()
     login_futbolfantasy(pg)
     cs = ff.cards(pg)
     for c in cs:
-        print("::notice title=joc::" + str({k: c.get(k) for k in ("name", "title", "comp", "end", "ids", "hours")})[:400])
-    for c in cs:
-        for jid in c["ids"]:
-            t = pg.evaluate("(id) => { const j = document.querySelector('#juego-' + id); return j ? j.innerText.replace(/\\s+/g,' ').slice(0, 900) : '' }", jid)
-            print(f"::notice title=text {jid}::" + t)
+        if c.get("title"):
+            continue
+        print("::notice title=joc " + str(c.get("id")) + "::" + str(c)[:600])
+        t = pg.evaluate("(id) => document.getElementById('juego-' + id).innerText.replace(/\\s+/g,' ')", c["id"])
+        print("::notice title=text::" + t[:1500])
+        h = pg.evaluate("(id) => document.getElementById('juego-' + id).outerHTML", c["id"])
+        import re
+        print("::notice title=links::" + " ".join(sorted(set(re.findall(r'(?:href|data-[a-z-]+)="([^"]{1,120})"', h))))[:2000])
+        # regles
+        try:
+            pg.locator(f"#juego-{c['id']} :text-matches('Reglas|REGLAS|Normas', 'i')").first.click(timeout=5000)
+            pg.wait_for_timeout(1500)
+            print("::notice title=regles::" + (pg.evaluate("() => { const m = document.querySelector('.modal.show'); return m ? m.innerText.replace(/\\s+/g,' ') : '' }") or "")[:2500])
+        except Exception as e:
+            print("::notice title=regles::no " + str(e)[:150])
