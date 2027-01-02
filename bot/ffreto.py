@@ -87,6 +87,12 @@ def run(go=False, final=False):
         for slug in ("laliga", "laliga2"):
             label, _, (country, league) = next(c for c in ff.COMPS if c[1] == slug)
             sidata = si.extract_league(spg, country, league, end.date(), use_cache=False)
+            if slug == "laliga2":  # (2/1/2027, el David: «com al Mister») jugadors de Segona sense PS: PS estimat (≈)
+                try:
+                    from bot import psest
+                    sidata = psest.fill(sidata, source="ff", comp=slug)
+                except Exception as e:
+                    print("::warning title=repte::PS estimat " + str(e)[:120])
             official = ff.official_lineups(slug, end, sidata) if final else {}
             ffp = None
             if slug == "laliga":
