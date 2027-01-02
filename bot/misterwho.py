@@ -34,9 +34,13 @@ with sync_playwright() as p:
         from bot.sources import si_entries
         sid = si_next(spg, country, league)
         for t in sid.get("_order", []):
-            if any(k in t.lower() for k in (sys.argv[2:] or ["albacete"])):
+            if any(k.lower() in t.lower() for k in (sys.argv[2:] or ["albacete"])):
                 rows = sid.get(t)
                 print(f"::notice title=SI {t}::" + str(rows)[:5000])
+    from bot.web import load_json
+    for slug, v in (load_json("mister_rosters.json", {}).get("teams") or {}).items():
+        if any(k.lower() in slug for k in sys.argv[2:]):
+            print(f"::notice title=plantilla Mister {slug}::" + ", ".join(f"{p_['name']} {p_['avg']}" for p_ in v)[:5000])
     for r in rep:
         print("::notice title=rep::" + r)
     b.close()
