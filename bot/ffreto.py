@@ -100,7 +100,23 @@ def run(go=False, final=False):
         cands.sort(key=lambda c: -c["ps"])
         ff.cards(pg)
         inject(pg, "ff")
-        found, _ = ff.lookup(pg, jid, cands, limit=140)
+        removed = None
+        if not pg.locator(f'a.fantasy-add[data-juego="{jid}"]').count():  # ple: es treu un jugador per poder obrir el selector
+            sl0 = (pg.evaluate("(id) => __ff.slots(id)", jid) or [None])[0]
+            if not sl0 or not go:
+                return [f"Repte episodi {ep}: ple; la revisió necessita treure un jugador (només amb --go)"]
+            ff.remove_slot(pg, jid, sl0["slot"])
+            removed = sl0
+            ff.cards(pg)
+            inject(pg, "ff")
+        try:
+            found, _ = ff.lookup(pg, jid, cands, limit=140)
+        except Exception:
+            if removed:  # tornar-lo a posar
+                ff.open_picker(pg, jid)
+                pg.evaluate("(q) => __ff.search(q)", removed["name"])
+                pg.locator(".modal.show .sel-item:visible").first.click()
+            raise
         # comunitats: els 45 millors per PS (la resta, si ja se sap)
         regs = load_json("ff_regions.json", {})
         for i, c in enumerate(found):
