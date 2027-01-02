@@ -20,6 +20,14 @@ with sync_playwright() as p:
         try:
             pg.locator(f"#juego-{c['id']} :text-matches('Reglas|REGLAS|Normas', 'i')").first.click(timeout=5000)
             pg.wait_for_timeout(1500)
-            print("::notice title=regles::" + (pg.evaluate("() => { const m = document.querySelector('.modal.show'); return m ? m.innerText.replace(/\\s+/g,' ') : '' }") or "")[:2500])
+            r = pg.evaluate("() => { const m = document.querySelector('.modal.show'); return m ? m.innerText.replace(/\\s+/g,' ') : '' }") or ""
+            for k in range(2300, len(r), 1800):
+                print("::notice title=regles " + str(k) + "::" + r[k:k + 1800])
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(800)
+            pg.locator(f"#juego-{c['id']} a.fantasy-add").first.click(timeout=8000)
+            pg.wait_for_timeout(2500)
+            m = pg.evaluate("() => { const m = document.querySelector('.modal.show'); return m ? m.innerText.replace(/\\s+/g,' ') : '' }") or ""
+            print("::notice title=selector::" + m[:1800])
+            print("::notice title=selhtml::" + (pg.evaluate("() => { const e = document.querySelector('.modal.show .sel-item'); return e ? e.outerHTML : '' }") or "")[:1800])
         except Exception as e:
             print("::notice title=regles::no " + str(e)[:150])
