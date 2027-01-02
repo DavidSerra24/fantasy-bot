@@ -18,7 +18,10 @@ LBS = """query { so5 { so5Fixture(sport: FOOTBALL, type: UPCOMING, eventType: CL
 
 
 def find(fx):
-    return [l for l in fx["so5Leaderboards"] if GROUP in ((l.get("so5LeaderboardGroup") or {}).get("displayName") or "").lower()
+    # (2/1/2027, el David: «mira les instruccions del joc especial i fes-lo») també les especials «skin» (GW745:
+    # «🏴🇫🇷 – Limited», jugadors de la Premier i de la Ligue 1, format Classic de 7, sense límit obligatori)
+    return [l for l in fx["so5Leaderboards"] if (GROUP in ((l.get("so5LeaderboardGroup") or {}).get("displayName") or "").lower()
+                                                  or "_skin_" in l["slug"])
             and not l["isArena"] and (l.get("canCompose") or {}).get("value")]
 
 
@@ -85,7 +88,10 @@ def play(dry=False):
     lus = fx.get("mySo5Lineups") or []
     arena_busy = {a["anyCard"]["slug"] for l in lus if l["so5Leaderboard"]["isArena"] for a in l["so5Appearances"]}
     for lb in lbs:
-        cap = ((lb.get("rules") or {}).get("averageScores") or {}).get("max") or 240
+        hard_cap = ((lb.get("rules") or {}).get("averageScores") or {}).get("max")
+        skin = "_skin_" in lb["slug"]
+        slots = sl.CLASSIC if skin and not hard_cap else sl.ARENA  # especial «skin» Classic: 7 jugadors, bonificació de 370
+        cap = hard_cap or (370 if skin else 240)
         rars = tuple((lb.get("rules") or {}).get("rarities") or ("limited", "rare", "super_rare", "unique"))
         name = f"👕 {(lb.get('so5LeaderboardGroup') or {}).get('displayName')} ({lb['displayName'].strip()})"
         pick = None
@@ -96,10 +102,10 @@ def play(dry=False):
             # punts previstos → mitjana i, si es passa del límit, es canvia el que menys impacte fa perdre (fit_bonus)
             sl.FLAT[0] = True
             try:
-                pick = sl.build(pool, sl.ARENA, cap, "avg", hard=True)
+                pick = sl.build(pool, sl.ARENA, cap, "avg", hard=True) if slots is sl.ARENA else sl.build(pool, slots)
             finally:
                 sl.FLAT[0] = False
-            if pick and not sl.bonus_bad(pick, cap, "avg", True):
+            if pick and (slots is not sl.ARENA or not sl.bonus_bad(pick, cap, "avg", True)):
                 break
             pick = None
         if not pick:
@@ -108,12 +114,12 @@ def play(dry=False):
         total = sum(q["avg"] for q in pick)
         low = [f"{q['name']} ({q.get('pct') or '?'}%)" for q in pick if q.get("tier", 0) > 0]
         txt = (f"{name}: " + ", ".join(f"{sl.SHORT[s]} {q['name']}{' ©' if q is c else ''} ({q['grade'] or '?'} {q.get('proj') or 0:.0f}, {q['avg']:.0f})"
-                                       for s, q in zip(sl.ARENA, pick)) + f" · {total:.0f}/{cap} · previstos {sum(q.get('proj') or 0 for q in pick):.0f}"
+                                       for s, q in zip(slots, pick)) + f" · {total:.0f}/{cap} · previstos {sum(q.get('proj') or 0 for q in pick):.0f}"
                + (f" · amb menys del 80%: {', '.join(low)}" if low else "") + (" · ⚔️ rivals" if any(q.get("rivals") for q in pick) else ""))
         cards_ = {q["card"] for q in pick}
         used |= cards_
-        IMG.append(sl.img_card(f"Jersey Lovers · {lb['displayName'].strip()}", pick, c, sl.ARENA, subtitle=f"mitjanes {total:.0f}/{cap}",
-                               tag="Jersey", tag_col="#a855f7", gw=fx.get("gameWeek", ""), num="ALINEACIÓ #01", starters=False))
+        IMG.append(sl.img_card(f"{'Especial' if skin else 'Jersey Lovers'} · {lb['displayName'].strip()}", pick, c, slots, subtitle=f"mitjanes {total:.0f}/{cap}",
+                               tag="Especial" if skin else "Jersey", tag_col="#a855f7", gw=fx.get("gameWeek", ""), num="ALINEACIÓ #01", starters=False))
         have = next((l for l in lus if l["so5Leaderboard"]["slug"] == lb["slug"]), None)
         if have and {a["anyCard"]["slug"] for a in have["so5Appearances"]} == cards_ and \
                 next((a["anyCard"]["slug"] for a in have["so5Appearances"] if a["captain"]), None) == c["card"]:
@@ -126,7 +132,7 @@ def play(dry=False):
             for l in lus:  # cartes que encara són en una altra alineació (no Arena) d'una passada anterior
                 if l is not have and not l["so5Leaderboard"]["isArena"] and cards_ & {a["anyCard"]["slug"] for a in l["so5Appearances"]}:
                     sl.delete_lineup(l["id"])
-                    rep.append(f"   (he tret una alineació de {l['so5Leaderboard']['slug'].split('-dec-')[-1][:40]} que tenia aquestes cartes; es refà)")
+                    rep.append(f"   (he tret una alineació de {l['so5Leaderboard']['slug'][-45:]} que tenia aquestes cartes; es refà)")
             sl.save_lineup(lb, pick, c)
             rep.append(txt + " · ✅ enviada")
         except Exception as e:
