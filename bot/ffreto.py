@@ -24,7 +24,7 @@ with sync_playwright() as p:
         ffp = None
         if slug == "laliga":
             try:
-                ffp = ff.ff_probs(pg)
+                from bot.sources import ff_probs; ffp = ff_probs(pg)
             except Exception as e:
                 print("::warning::ff_probs " + str(e)[:120])
         cc = ff.candidates(sidata, None, ffp)
