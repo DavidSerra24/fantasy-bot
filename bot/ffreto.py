@@ -47,7 +47,22 @@ with sync_playwright() as p:
     txt = ", ".join(f"{c['ff']} ({c['pos']}, {c['team']}, {c['ps']})" for c in pick)
     print(f"::notice title=onze ({sum(c['ps'] for c in pick):.0f} PS)::{txt}")
     if go and len(pick) == 11:
-        ff.fill(pg, jid, pick)
+        import re as _re
+        for k, c in enumerate(pick):
+            ff.open_picker(pg, jid)
+            pg.evaluate("(q) => __ff.search(q)", c["ff"])
+            pg.locator(".modal.show .sel-item:visible").filter(has=pg.locator(".sel-nombre", has_text=c["ff"])).first.click()
+            pg.wait_for_timeout(1800)
+            if pg.locator(".modal.show").count():
+                t = pg.evaluate("() => document.querySelector('.modal.show').innerText.replace(/\\s+/g,' ')")
+                btns = pg.evaluate("() => [...document.querySelectorAll('.modal.show button, .modal.show a.btn')].filter(e=>e.offsetParent!==null).map(e=>e.innerText.trim()).filter(Boolean)")
+                print(f"::notice title=modal {k}::" + t[:700] + " || botons: " + " | ".join(btns))
+                b_ = pg.locator(".modal.show button:visible, .modal.show a.btn:visible").filter(has_text=_re.compile("Seleccion|Confirm|Añadir|Elegir|Aceptar|Guardar|Fichar", _re.I)).first
+                if b_.count():
+                    b_.click(); pg.wait_for_timeout(1500)
+                if pg.locator(".modal.show").count():
+                    ff.close_modal(pg)
+            pg.wait_for_timeout(600)
         ff.cards(pg)
         inject(pg, "ff")
         print("::notice title=desat::" + str(pg.evaluate("(id) => __ff.slots(id)", jid)))
