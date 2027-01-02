@@ -14,7 +14,7 @@ on:
       ffargs:
         description: "FutbolFantasy: opcions (p.ex. --dry --max-hours 40)"
         default: ""
-concurrency: fantasy
+concurrency: fantasy-manual  # (2/1/2027) abans «fantasy»: l'execució encadenada d'auto.yml cancel·lava la manual que esperava (Alavés amb 10)
 jobs:
   run:
     runs-on: ubuntu-24.04
