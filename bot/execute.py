@@ -49,6 +49,7 @@ def run_action(a):
     what = {"p11": f"Predicted11 {names.get(a['comp'], a['comp'])}" + (" (última revisió)" if "final" in a.get("key", "") else " (matí)"),
             "ff": "Fantasy de FutbolFantasy (matí: omplir i revisar els jocs oberts, ítems i extres del dia)",
             "ffspecial": "FutbolFantasy: revisió final del joc especial del partit",
+            "ffreto": "FutbolFantasy: revisió final del repte Anhelos Regionales",
             "mister": "Mister: " + ("revisió abans de les 5:00 (pujes i vendes)" if a["comp"] == "pre" else "pujes al mercat"),
             "quinrem": f"recordatori de la Quiniela {names.get(a['comp'], a['comp'])}",
             "quiniela": f"Quiniela {names.get(a['comp'], a['comp'])} (la que m'has enviat)",
@@ -70,6 +71,19 @@ def run_action(a):
                 ffspecial.run()
             except Exception as e:
                 print(f"::error title=FF especial::{type(e).__name__}: {str(e)[:300]}")
+            try:  # (2/1/2027) repte Anhelos Regionales 2
+                from bot import ffreto
+                r_ = ffreto.run(go=True)
+                print("::notice title=repte::" + " ¶ ".join(r_))
+                if r_ and r_[0].startswith("🏆"):
+                    telegram("\n".join(r_))
+            except Exception as e:
+                print(f"::error title=repte::{type(e).__name__}: {str(e)[:300]}")
+        elif a["do"] == "ffreto":
+            from bot import ffreto
+            r_ = ffreto.run(go=True, final=True)
+            print("::notice title=repte::" + " ¶ ".join(r_))
+            telegram("\n".join(r_))
         elif a["do"] == "ffspecial":
             from bot import ffspecial
             ffspecial.run(final=True, only=a["comp"])

@@ -420,6 +420,15 @@ def plan(now=None, done=None, fast_only=False):
         k = f"ffspecial:{jid}:{end}"
         if due(k, E - dt.timedelta(minutes=50), E - dt.timedelta(minutes=5)):
             add(k, E - dt.timedelta(minutes=50), "ffspecial", jid, E - dt.timedelta(minutes=5))
+    rt = {} if fast_only else load_json("ff_reto.json", {}) or {}  # (2/1/2027) repte Anhelos Regionales: revisió 60 min abans
+    if rt.get("end"):
+        try:
+            E = dt.datetime.strptime(rt["end"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=MADRID).astimezone(UTC)
+            k = f"ffreto:{rt['end']}"
+            if due(k, E - dt.timedelta(minutes=60), E - dt.timedelta(minutes=8)):
+                add(k, E - dt.timedelta(minutes=60), "ffreto", None, E - dt.timedelta(minutes=8))
+        except Exception:
+            pass
     k = f"ff-mati:{local.date()}"
     if due(k, morning_t, ff_today or now + dt.timedelta(days=1)):
         add(k, morning_t, "ff", None, ff_today or now + dt.timedelta(days=1))
